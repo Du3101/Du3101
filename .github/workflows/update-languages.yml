@@ -39,14 +39,15 @@ jobs:
             exit 0
           fi
           python3 scripts/generate_languages_svg.py
+          python3 scripts/generate_doom_svg.py
 
       - name: Commitar SVGs se houver alteração
         run: |
-          if [ -n "$(git status --porcelain assets/languages-light.svg assets/languages-dark.svg assets/.languages.sig)" ]; then
+          if [ -n "$(git status --porcelain assets/languages-light.svg assets/languages-dark.svg assets/doom-languages.svg assets/.languages.sig)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add assets/languages-light.svg assets/languages-dark.svg assets/.languages.sig
-            git commit -m "chore: atualiza grafico de tecnologias"
+            git add assets/languages-light.svg assets/languages-dark.svg assets/doom-languages.svg assets/.languages.sig
+            git commit -m "chore: atualiza graficos de tecnologias"
             git push
           else
             echo "Nenhuma alteração nos percentuais de linguagem."

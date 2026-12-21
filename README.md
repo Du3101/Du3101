@@ -150,6 +150,10 @@ Projeto de **processamento de linguagem natural (NLP) voltado ao português bras
   </picture>
 </p>
 
+<p align="center">
+  <img alt="Animação estilo Doom atirando nos logos das linguagens mais utilizadas" src="./assets/doom-languages.svg" width="840">
+</p>
+
 ---
 
 ## Contato

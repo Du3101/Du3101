@@ -1,0 +1,620 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="340" viewBox="0 0 840 340" role="img" aria-label="Animação estilo Doom atirando nas linguagens de programação de Eduardo Moraes Trevisan">
+  <style>
+    
+      @keyframes weapon-bob-fire {
+        0%   { transform: translate(0px, 0px); }
+        20%  { transform: translate(-4px, 5px); }
+        42%  { transform: translate(0px, 0px); }
+        46%  { transform: translate(0px, 19px) scale(1.03); }
+        54%  { transform: translate(0px, 12px); }
+        66%  { transform: translate(2px, -2px); }
+        82%  { transform: translate(-3px, 4px); }
+        100% { transform: translate(0px, 0px); }
+      }
+      .weapon {
+        animation: weapon-bob-fire 2.0s ease-in-out infinite;
+        transform-origin: 420px 274px;
+      }
+      @keyframes muzzle {
+        0%, 43% { opacity: 0; transform: scale(0.4); }
+        46% { opacity: 1; transform: scale(1.15); }
+        51% { opacity: 0.85; transform: scale(0.95); }
+        55%, 100% { opacity: 0; transform: scale(0.2); }
+      }
+      .muzzle {
+        animation: muzzle 2.0s linear infinite;
+        transform-box: fill-box;
+        transform-origin: center bottom;
+      }
+      @keyframes screen-flash {
+        0%, 44% { opacity: 0; }
+        46% { opacity: 0.16; }
+        53%, 100% { opacity: 0; }
+      }
+      .screen-flash {
+        animation: screen-flash 2.0s linear infinite;
+      }
+      @keyframes light-flicker {
+        0%, 100% { opacity: 0.92; }
+        48% { opacity: 0.55; }
+        52% { opacity: 0.95; }
+        77% { opacity: 0.72; }
+        80% { opacity: 0.98; }
+      }
+      .ceiling-light {
+        animation: light-flicker 3.1s linear infinite;
+      }
+      @keyframes face-fire {
+        0%, 44% { opacity: 0; }
+        46%, 60% { opacity: 1; }
+        62%, 100% { opacity: 0; }
+      }
+      .face-fire {
+        animation: face-fire 2.0s step-end infinite;
+      }
+      @keyframes crosshair-pulse {
+        0%, 43%, 58%, 100% { stroke: #FDE047; opacity: 0.85; }
+        46%, 52% { stroke: #EF4444; opacity: 1; }
+      }
+      .crosshair {
+        animation: crosshair-pulse 2.0s linear infinite;
+      }
+    
+    
+        @keyframes tgt-0 {
+          0%, 0.00% { opacity: 0; transform: translate(348px, 102px) scale(0.32); }
+          0.67% { opacity: 1; transform: translate(348px, 104px) scale(0.42); }
+          7.00% { opacity: 1; transform: translate(409.2px, 104px) scale(1.12); filter: brightness(1); }
+          7.67% { opacity: 1; transform: translate(409.2px, 104px) scale(1.24); filter: brightness(2.6); }
+          9.33% { opacity: 0; transform: translate(409.2px, 114px) scale(0.2); filter: brightness(1); }
+          16.67%, 100% { opacity: 0; transform: translate(420px, 102px) scale(0.2); }
+        }
+        .tgt-0 {
+          animation: tgt-0 12.0s linear infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }
+        @keyframes boom-0 {
+          0%, 7.66% { opacity: 0; transform: translate(420px, 104px) scale(0.3); }
+          7.67% { opacity: 1; transform: translate(420px, 104px) scale(1.0); }
+          10.00% { opacity: 0.9; transform: translate(420px, 100px) scale(1.75); }
+          12.00%, 100% { opacity: 0; transform: translate(420px, 96px) scale(2.2); }
+        }
+        .boom-0 {
+          animation: boom-0 12.0s linear infinite;
+        }
+        @keyframes hud-vis-0 {
+          0%, 0.00% { opacity: 0; }
+          0.01%, 16.66% { opacity: 1; }
+          16.67%, 100% { opacity: 0; }
+        }
+        .hud-vis-0 {
+          animation: hud-vis-0 12.0s step-end infinite;
+        }
+        
+        @keyframes tgt-1 {
+          0%, 16.66% { opacity: 0; transform: translate(420px, 102px) scale(0.32); }
+          17.33% { opacity: 1; transform: translate(420px, 104px) scale(0.42); }
+          23.67% { opacity: 1; transform: translate(420.0px, 104px) scale(1.12); filter: brightness(1); }
+          24.33% { opacity: 1; transform: translate(420.0px, 104px) scale(1.24); filter: brightness(2.6); }
+          26.00% { opacity: 0; transform: translate(420.0px, 114px) scale(0.2); filter: brightness(1); }
+          33.33%, 100% { opacity: 0; transform: translate(420px, 102px) scale(0.2); }
+        }
+        .tgt-1 {
+          animation: tgt-1 12.0s linear infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }
+        @keyframes boom-1 {
+          0%, 24.32% { opacity: 0; transform: translate(420px, 104px) scale(0.3); }
+          24.33% { opacity: 1; transform: translate(420px, 104px) scale(1.0); }
+          26.67% { opacity: 0.9; transform: translate(420px, 100px) scale(1.75); }
+          28.67%, 100% { opacity: 0; transform: translate(420px, 96px) scale(2.2); }
+        }
+        .boom-1 {
+          animation: boom-1 12.0s linear infinite;
+        }
+        @keyframes hud-vis-1 {
+          0%, 16.66% { opacity: 0; }
+          16.68%, 33.32% { opacity: 1; }
+          33.33%, 100% { opacity: 0; }
+        }
+        .hud-vis-1 {
+          animation: hud-vis-1 12.0s step-end infinite;
+        }
+        
+        @keyframes tgt-2 {
+          0%, 33.32% { opacity: 0; transform: translate(492px, 102px) scale(0.32); }
+          34.00% { opacity: 1; transform: translate(492px, 104px) scale(0.42); }
+          40.33% { opacity: 1; transform: translate(430.8px, 104px) scale(1.12); filter: brightness(1); }
+          41.00% { opacity: 1; transform: translate(430.8px, 104px) scale(1.24); filter: brightness(2.6); }
+          42.67% { opacity: 0; transform: translate(430.8px, 114px) scale(0.2); filter: brightness(1); }
+          50.00%, 100% { opacity: 0; transform: translate(420px, 102px) scale(0.2); }
+        }
+        .tgt-2 {
+          animation: tgt-2 12.0s linear infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }
+        @keyframes boom-2 {
+          0%, 40.99% { opacity: 0; transform: translate(420px, 104px) scale(0.3); }
+          41.00% { opacity: 1; transform: translate(420px, 104px) scale(1.0); }
+          43.33% { opacity: 0.9; transform: translate(420px, 100px) scale(1.75); }
+          45.33%, 100% { opacity: 0; transform: translate(420px, 96px) scale(2.2); }
+        }
+        .boom-2 {
+          animation: boom-2 12.0s linear infinite;
+        }
+        @keyframes hud-vis-2 {
+          0%, 33.32% { opacity: 0; }
+          33.34%, 49.99% { opacity: 1; }
+          50.00%, 100% { opacity: 0; }
+        }
+        .hud-vis-2 {
+          animation: hud-vis-2 12.0s step-end infinite;
+        }
+        
+        @keyframes tgt-3 {
+          0%, 49.99% { opacity: 0; transform: translate(380px, 102px) scale(0.32); }
+          50.67% { opacity: 1; transform: translate(380px, 104px) scale(0.42); }
+          57.00% { opacity: 1; transform: translate(414.0px, 104px) scale(1.12); filter: brightness(1); }
+          57.67% { opacity: 1; transform: translate(414.0px, 104px) scale(1.24); filter: brightness(2.6); }
+          59.33% { opacity: 0; transform: translate(414.0px, 114px) scale(0.2); filter: brightness(1); }
+          66.67%, 100% { opacity: 0; transform: translate(420px, 102px) scale(0.2); }
+        }
+        .tgt-3 {
+          animation: tgt-3 12.0s linear infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }
+        @keyframes boom-3 {
+          0%, 57.66% { opacity: 0; transform: translate(420px, 104px) scale(0.3); }
+          57.67% { opacity: 1; transform: translate(420px, 104px) scale(1.0); }
+          60.00% { opacity: 0.9; transform: translate(420px, 100px) scale(1.75); }
+          62.00%, 100% { opacity: 0; transform: translate(420px, 96px) scale(2.2); }
+        }
+        .boom-3 {
+          animation: boom-3 12.0s linear infinite;
+        }
+        @keyframes hud-vis-3 {
+          0%, 49.99% { opacity: 0; }
+          50.01%, 66.66% { opacity: 1; }
+          66.67%, 100% { opacity: 0; }
+        }
+        .hud-vis-3 {
+          animation: hud-vis-3 12.0s step-end infinite;
+        }
+        
+        @keyframes tgt-4 {
+          0%, 66.66% { opacity: 0; transform: translate(468px, 102px) scale(0.32); }
+          67.33% { opacity: 1; transform: translate(468px, 104px) scale(0.42); }
+          73.67% { opacity: 1; transform: translate(427.2px, 104px) scale(1.12); filter: brightness(1); }
+          74.33% { opacity: 1; transform: translate(427.2px, 104px) scale(1.24); filter: brightness(2.6); }
+          76.00% { opacity: 0; transform: translate(427.2px, 114px) scale(0.2); filter: brightness(1); }
+          83.33%, 100% { opacity: 0; transform: translate(420px, 102px) scale(0.2); }
+        }
+        .tgt-4 {
+          animation: tgt-4 12.0s linear infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }
+        @keyframes boom-4 {
+          0%, 74.32% { opacity: 0; transform: translate(420px, 104px) scale(0.3); }
+          74.33% { opacity: 1; transform: translate(420px, 104px) scale(1.0); }
+          76.67% { opacity: 0.9; transform: translate(420px, 100px) scale(1.75); }
+          78.67%, 100% { opacity: 0; transform: translate(420px, 96px) scale(2.2); }
+        }
+        .boom-4 {
+          animation: boom-4 12.0s linear infinite;
+        }
+        @keyframes hud-vis-4 {
+          0%, 66.66% { opacity: 0; }
+          66.68%, 83.32% { opacity: 1; }
+          83.33%, 100% { opacity: 0; }
+        }
+        .hud-vis-4 {
+          animation: hud-vis-4 12.0s step-end infinite;
+        }
+        
+        @keyframes tgt-5 {
+          0%, 83.32% { opacity: 0; transform: translate(420px, 102px) scale(0.32); }
+          84.00% { opacity: 1; transform: translate(420px, 104px) scale(0.42); }
+          90.33% { opacity: 1; transform: translate(420.0px, 104px) scale(1.12); filter: brightness(1); }
+          91.00% { opacity: 1; transform: translate(420.0px, 104px) scale(1.24); filter: brightness(2.6); }
+          92.67% { opacity: 0; transform: translate(420.0px, 114px) scale(0.2); filter: brightness(1); }
+          100.00%, 100% { opacity: 0; transform: translate(420px, 102px) scale(0.2); }
+        }
+        .tgt-5 {
+          animation: tgt-5 12.0s linear infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }
+        @keyframes boom-5 {
+          0%, 90.99% { opacity: 0; transform: translate(420px, 104px) scale(0.3); }
+          91.00% { opacity: 1; transform: translate(420px, 104px) scale(1.0); }
+          93.33% { opacity: 0.9; transform: translate(420px, 100px) scale(1.75); }
+          95.33%, 100% { opacity: 0; transform: translate(420px, 96px) scale(2.2); }
+        }
+        .boom-5 {
+          animation: boom-5 12.0s linear infinite;
+        }
+        @keyframes hud-vis-5 {
+          0%, 83.32% { opacity: 0; }
+          83.34%, 99.99% { opacity: 1; }
+          100.00%, 100% { opacity: 0; }
+        }
+        .hud-vis-5 {
+          animation: hud-vis-5 12.0s step-end infinite;
+        }
+        
+  </style>
+  <defs>
+    <clipPath id="outerCardClip">
+      <rect width="840" height="340" rx="10"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#outerCardClip)">
+    
+      <defs>
+        <linearGradient id="ceilGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#1E1B18"/>
+          <stop offset="100%" stop-color="#0D0B0A"/>
+        </linearGradient>
+        <linearGradient id="floorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#171411"/>
+          <stop offset="100%" stop-color="#3B3530"/>
+        </linearGradient>
+        <linearGradient id="wallL" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#574E45"/>
+          <stop offset="60%" stop-color="#332D28"/>
+          <stop offset="100%" stop-color="#14110F"/>
+        </linearGradient>
+        <linearGradient id="wallR" x1="100%" y1="0%" x2="0%" y2="0%">
+          <stop offset="0%" stop-color="#574E45"/>
+          <stop offset="60%" stop-color="#332D28"/>
+          <stop offset="100%" stop-color="#14110F"/>
+        </linearGradient>
+        <linearGradient id="hudMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#6B6B70"/>
+          <stop offset="12%" stop-color="#525256"/>
+          <stop offset="88%" stop-color="#3A3A3E"/>
+          <stop offset="100%" stop-color="#27272A"/>
+        </linearGradient>
+        <linearGradient id="barrelMetal" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#27272A"/>
+          <stop offset="30%" stop-color="#71717A"/>
+          <stop offset="50%" stop-color="#D4D4D8"/>
+          <stop offset="70%" stop-color="#52525B"/>
+          <stop offset="100%" stop-color="#18181B"/>
+        </linearGradient>
+        <clipPath id="viewportClip">
+          <rect x="0" y="0" width="840" height="274" rx="10"/>
+        </clipPath>
+      </defs>
+
+      <g clip-path="url(#viewportClip)">
+        <!-- Teto e chão -->
+        <rect x="0" y="0" width="840" height="136" fill="url(#ceilGrad)"/>
+        <rect x="0" y="136" width="840" height="138" fill="url(#floorGrad)"/>
+
+        <!-- Paredes laterais em perspectiva -->
+        <polygon points="0,0 326,88 326,182 0,274" fill="url(#wallL)"/>
+        <polygon points="840,0 514,88 514,182 840,274" fill="url(#wallR)"/>
+
+        <!-- Fundo do corredor (porta metálica retro) -->
+        <rect x="326" y="88" width="188" height="94" fill="#1C1917" stroke="#0C0A09" stroke-width="2"/>
+        <rect x="358" y="96" width="124" height="86" fill="#292524" stroke="#44403C" stroke-width="2"/>
+        <line x1="420" y1="96" x2="420" y2="182" stroke="#0C0A09" stroke-width="3"/>
+        <rect x="368" y="106" width="42" height="18" fill="#1C1917" stroke="#57534E" stroke-width="1"/>
+        <rect x="430" y="106" width="42" height="18" fill="#1C1917" stroke="#57534E" stroke-width="1"/>
+
+        <!-- Pilares / costelas metálicas dando sensação clássica 1993 -->
+        <g stroke="#1C1917" stroke-width="2">
+          <polygon points="74,0 104,0 104,274 74,274" fill="#3F3A35" opacity="0.65"/>
+          <polygon points="736,0 766,0 766,274 736,274" fill="#3F3A35" opacity="0.65"/>
+          <polygon points="186,0 206,0 206,274 186,274" fill="#292524" opacity="0.7"/>
+          <polygon points="634,0 654,0 654,274 634,274" fill="#292524" opacity="0.7"/>
+        </g>
+
+        <!-- Linhas de tijolos/painéis nas paredes -->
+        <g stroke="#1C1917" stroke-width="1.4" opacity="0.65">
+          <line x1="0" y1="68" x2="326" y2="112"/>
+          <line x1="0" y1="138" x2="326" y2="136"/>
+          <line x1="0" y1="208" x2="326" y2="160"/>
+          <line x1="840" y1="68" x2="514" y2="112"/>
+          <line x1="840" y1="138" x2="514" y2="136"/>
+          <line x1="840" y1="208" x2="514" y2="160"/>
+        </g>
+
+        <!-- Faixas de piso em perspectiva -->
+        <g stroke="#1C1917" stroke-width="1.5" opacity="0.6">
+          <line x1="160" y1="274" x2="365" y2="182"/>
+          <line x1="300" y1="274" x2="395" y2="182"/>
+          <line x1="420" y1="274" x2="420" y2="182"/>
+          <line x1="540" y1="274" x2="445" y2="182"/>
+          <line x1="680" y1="274" x2="475" y2="182"/>
+          <line x1="60" y1="252" x2="780" y2="252"/>
+          <line x1="145" y1="226" x2="695" y2="226"/>
+          <line x1="230" y1="202" x2="610" y2="202"/>
+        </g>
+
+        <!-- Luzes de teto cintilantes -->
+        <g class="ceiling-light">
+          <polygon points="366,14 474,14 456,34 384,34" fill="#FEF08A" opacity="0.9"/>
+          <polygon points="392,52 448,52 440,66 400,66" fill="#FDE047" opacity="0.65"/>
+          <rect x="78" y="96" width="8" height="32" rx="2" fill="#EF4444" opacity="0.85"/>
+          <rect x="754" y="96" width="8" height="32" rx="2" fill="#EF4444" opacity="0.85"/>
+        </g>
+
+        <!-- Alerta sutil no canto superior esquerdo (estilo título retro) -->
+        <rect x="14" y="12" width="166" height="22" rx="3" fill="#09090B" fill-opacity="0.72" stroke="#52525B" stroke-width="1"/>
+        <text x="24" y="27" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#FDE047">LANG-DOOM · DU3101</text>
+
+        <!-- Mira clássica no centro -->
+        <g class="crosshair" stroke-width="2" fill="none">
+          <line x1="406" y1="134" x2="415" y2="134"/>
+          <line x1="425" y1="134" x2="434" y2="134"/>
+          <line x1="420" y1="120" x2="420" y2="129"/>
+          <line x1="420" y1="139" x2="420" y2="148"/>
+          <circle cx="420" cy="134" r="2" fill="#EF4444" stroke="none"/>
+        </g>
+    
+    
+        <g class="tgt-0">
+          <g transform="translate(-38, -44)">
+            <!-- Barra de vida estilo retro acima do logo -->
+            <rect x="8" y="-12" width="60" height="7" fill="#18181B" stroke="#71717A" stroke-width="1"/>
+            <rect x="10" y="-10" width="56" height="3" fill="#EF4444"/>
+            <!-- Moldura sutil do alvo -->
+            <rect x="2" y="-1" width="72" height="72" rx="12" fill="#0175C2" fill-opacity="0.22" stroke="#0175C2" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <g transform="translate(6, 3)"><rect width="64" height="64" rx="10" fill="#01243D" stroke="#40C4FF" stroke-width="2.5"/><polygon points="12,32 32,12 52,19 52,46 32,53" fill="#0175C2"/><polygon points="32,12 52,19 32.5,39 12,32" fill="#40C4FF"/></g>
+            <!-- Etiqueta compacta abaixo -->
+            <rect x="10" y="75" width="56" height="14" rx="2" fill="#09090B" fill-opacity="0.85" stroke="#0175C2" stroke-width="1"/>
+            <text x="38" y="85" text-anchor="middle" font-family="Courier New,monospace" font-size="9.5" font-weight="700" fill="#F8FAFC">Dart</text>
+          </g>
+        </g>
+        <g class="boom-0">
+          <!-- Explosão pixelada estilo retro -->
+          <rect x="-26" y="-26" width="14" height="14" fill="#FEF08A"/>
+          <rect x="14" y="-22" width="12" height="12" fill="#F97316"/>
+          <rect x="-18" y="10" width="16" height="16" fill="#EF4444"/>
+          <rect x="10" y="12" width="14" height="14" fill="#FEF08A"/>
+          <rect x="-8" y="-10" width="20" height="20" fill="#FFFFFF"/>
+          <rect x="-38" y="-4" width="10" height="10" fill="#0175C2"/>
+          <rect x="30" y="-6" width="10" height="10" fill="#0175C2"/>
+          <rect x="-4" y="-38" width="10" height="10" fill="#F97316"/>
+          <rect x="-6" y="30" width="10" height="10" fill="#EF4444"/>
+          <text x="0" y="-42" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="900" fill="#FDE047">+100</text>
+        </g>
+        
+        <g class="tgt-1">
+          <g transform="translate(-38, -44)">
+            <!-- Barra de vida estilo retro acima do logo -->
+            <rect x="8" y="-12" width="60" height="7" fill="#18181B" stroke="#71717A" stroke-width="1"/>
+            <rect x="10" y="-10" width="56" height="3" fill="#EF4444"/>
+            <!-- Moldura sutil do alvo -->
+            <rect x="2" y="-1" width="72" height="72" rx="12" fill="#E76F00" fill-opacity="0.22" stroke="#E76F00" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <g transform="translate(6, 3)"><rect width="64" height="64" rx="10" fill="#FFF3E0" stroke="#E76F00" stroke-width="2.5"/><path d="M17 31h25v11a10.5 10.5 0 0 1-10.5 10.5h-4A10.5 10.5 0 0 1 17 42V31z" fill="#E76F00"/><path d="M42 34h4.5a5 5 0 0 1 0 10H42" fill="none" stroke="#E76F00" stroke-width="4"/><path d="M24 25c-2-4 3-6 1-10M33 25c-2-4 3-6 1-10" fill="none" stroke="#2563EB" stroke-width="3.5" stroke-linecap="round"/></g>
+            <!-- Etiqueta compacta abaixo -->
+            <rect x="10" y="75" width="56" height="14" rx="2" fill="#09090B" fill-opacity="0.85" stroke="#E76F00" stroke-width="1"/>
+            <text x="38" y="85" text-anchor="middle" font-family="Courier New,monospace" font-size="9.5" font-weight="700" fill="#F8FAFC">Java</text>
+          </g>
+        </g>
+        <g class="boom-1">
+          <!-- Explosão pixelada estilo retro -->
+          <rect x="-26" y="-26" width="14" height="14" fill="#FEF08A"/>
+          <rect x="14" y="-22" width="12" height="12" fill="#F97316"/>
+          <rect x="-18" y="10" width="16" height="16" fill="#EF4444"/>
+          <rect x="10" y="12" width="14" height="14" fill="#FEF08A"/>
+          <rect x="-8" y="-10" width="20" height="20" fill="#FFFFFF"/>
+          <rect x="-38" y="-4" width="10" height="10" fill="#E76F00"/>
+          <rect x="30" y="-6" width="10" height="10" fill="#E76F00"/>
+          <rect x="-4" y="-38" width="10" height="10" fill="#F97316"/>
+          <rect x="-6" y="30" width="10" height="10" fill="#EF4444"/>
+          <text x="0" y="-42" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="900" fill="#FDE047">+100</text>
+        </g>
+        
+        <g class="tgt-2">
+          <g transform="translate(-38, -44)">
+            <!-- Barra de vida estilo retro acima do logo -->
+            <rect x="8" y="-12" width="60" height="7" fill="#18181B" stroke="#71717A" stroke-width="1"/>
+            <rect x="10" y="-10" width="56" height="3" fill="#EF4444"/>
+            <!-- Moldura sutil do alvo -->
+            <rect x="2" y="-1" width="72" height="72" rx="12" fill="#9B4F96" fill-opacity="0.22" stroke="#9B4F96" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <g transform="translate(6, 3)"><rect width="64" height="64" rx="10" fill="#68217A" stroke="#D8B4FE" stroke-width="2.5"/><text x="32" y="42" text-anchor="middle" font-family="Courier New,monospace" font-size="30" font-weight="900" fill="#FFFFFF">C#</text></g>
+            <!-- Etiqueta compacta abaixo -->
+            <rect x="10" y="75" width="56" height="14" rx="2" fill="#09090B" fill-opacity="0.85" stroke="#9B4F96" stroke-width="1"/>
+            <text x="38" y="85" text-anchor="middle" font-family="Courier New,monospace" font-size="9.5" font-weight="700" fill="#F8FAFC">C#</text>
+          </g>
+        </g>
+        <g class="boom-2">
+          <!-- Explosão pixelada estilo retro -->
+          <rect x="-26" y="-26" width="14" height="14" fill="#FEF08A"/>
+          <rect x="14" y="-22" width="12" height="12" fill="#F97316"/>
+          <rect x="-18" y="10" width="16" height="16" fill="#EF4444"/>
+          <rect x="10" y="12" width="14" height="14" fill="#FEF08A"/>
+          <rect x="-8" y="-10" width="20" height="20" fill="#FFFFFF"/>
+          <rect x="-38" y="-4" width="10" height="10" fill="#9B4F96"/>
+          <rect x="30" y="-6" width="10" height="10" fill="#9B4F96"/>
+          <rect x="-4" y="-38" width="10" height="10" fill="#F97316"/>
+          <rect x="-6" y="30" width="10" height="10" fill="#EF4444"/>
+          <text x="0" y="-42" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="900" fill="#FDE047">+100</text>
+        </g>
+        
+        <g class="tgt-3">
+          <g transform="translate(-38, -44)">
+            <!-- Barra de vida estilo retro acima do logo -->
+            <rect x="8" y="-12" width="60" height="7" fill="#18181B" stroke="#71717A" stroke-width="1"/>
+            <rect x="10" y="-10" width="56" height="3" fill="#EF4444"/>
+            <!-- Moldura sutil do alvo -->
+            <rect x="2" y="-1" width="72" height="72" rx="12" fill="#3776AB" fill-opacity="0.22" stroke="#3776AB" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <g transform="translate(6, 3)"><rect width="64" height="64" rx="10" fill="#0F172A" stroke="#FFD43B" stroke-width="2.5"/><path d="M32 10c-10.4 0-9.6 4.4-9.6 4.4V20h10v2.4H18.4S10.4 22 10.4 32s6.8 9.6 6.8 9.6h4v-5.2s-.4-6.8 6.8-6.8h10.4s6.4 0 6.4-6v-6.8S46 10 32 10zm-4.8 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="#3776AB"/><path d="M32 54c10.4 0 9.6-4.4 9.6-4.4V44h-10v-2.4h14s8 .4 8-9.6-6.8-9.6-6.8-9.6h-4v5.2s.4 6.8-6.8 6.8H25.6s-6.4 0-6.4 6v6.8S18 54 32 54zm4.8-4a2 2 0 1 1 0-4 2 2 0 0 1 0 4z" fill="#FFD43B"/></g>
+            <!-- Etiqueta compacta abaixo -->
+            <rect x="10" y="75" width="56" height="14" rx="2" fill="#09090B" fill-opacity="0.85" stroke="#3776AB" stroke-width="1"/>
+            <text x="38" y="85" text-anchor="middle" font-family="Courier New,monospace" font-size="9.5" font-weight="700" fill="#F8FAFC">Python</text>
+          </g>
+        </g>
+        <g class="boom-3">
+          <!-- Explosão pixelada estilo retro -->
+          <rect x="-26" y="-26" width="14" height="14" fill="#FEF08A"/>
+          <rect x="14" y="-22" width="12" height="12" fill="#F97316"/>
+          <rect x="-18" y="10" width="16" height="16" fill="#EF4444"/>
+          <rect x="10" y="12" width="14" height="14" fill="#FEF08A"/>
+          <rect x="-8" y="-10" width="20" height="20" fill="#FFFFFF"/>
+          <rect x="-38" y="-4" width="10" height="10" fill="#3776AB"/>
+          <rect x="30" y="-6" width="10" height="10" fill="#3776AB"/>
+          <rect x="-4" y="-38" width="10" height="10" fill="#F97316"/>
+          <rect x="-6" y="30" width="10" height="10" fill="#EF4444"/>
+          <text x="0" y="-42" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="900" fill="#FDE047">+100</text>
+        </g>
+        
+        <g class="tgt-4">
+          <g transform="translate(-38, -44)">
+            <!-- Barra de vida estilo retro acima do logo -->
+            <rect x="8" y="-12" width="60" height="7" fill="#18181B" stroke="#71717A" stroke-width="1"/>
+            <rect x="10" y="-10" width="56" height="3" fill="#EF4444"/>
+            <!-- Moldura sutil do alvo -->
+            <rect x="2" y="-1" width="72" height="72" rx="12" fill="#3178C6" fill-opacity="0.22" stroke="#3178C6" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <g transform="translate(6, 3)"><rect width="64" height="64" rx="10" fill="#3178C6" stroke="#93C5FD" stroke-width="2.5"/><text x="34" y="47" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="30" font-weight="900" fill="#FFFFFF">TS</text></g>
+            <!-- Etiqueta compacta abaixo -->
+            <rect x="10" y="75" width="56" height="14" rx="2" fill="#09090B" fill-opacity="0.85" stroke="#3178C6" stroke-width="1"/>
+            <text x="38" y="85" text-anchor="middle" font-family="Courier New,monospace" font-size="9.5" font-weight="700" fill="#F8FAFC">TypeScript</text>
+          </g>
+        </g>
+        <g class="boom-4">
+          <!-- Explosão pixelada estilo retro -->
+          <rect x="-26" y="-26" width="14" height="14" fill="#FEF08A"/>
+          <rect x="14" y="-22" width="12" height="12" fill="#F97316"/>
+          <rect x="-18" y="10" width="16" height="16" fill="#EF4444"/>
+          <rect x="10" y="12" width="14" height="14" fill="#FEF08A"/>
+          <rect x="-8" y="-10" width="20" height="20" fill="#FFFFFF"/>
+          <rect x="-38" y="-4" width="10" height="10" fill="#3178C6"/>
+          <rect x="30" y="-6" width="10" height="10" fill="#3178C6"/>
+          <rect x="-4" y="-38" width="10" height="10" fill="#F97316"/>
+          <rect x="-6" y="30" width="10" height="10" fill="#EF4444"/>
+          <text x="0" y="-42" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="900" fill="#FDE047">+100</text>
+        </g>
+        
+        <g class="tgt-5">
+          <g transform="translate(-38, -44)">
+            <!-- Barra de vida estilo retro acima do logo -->
+            <rect x="8" y="-12" width="60" height="7" fill="#18181B" stroke="#71717A" stroke-width="1"/>
+            <rect x="10" y="-10" width="56" height="3" fill="#EF4444"/>
+            <!-- Moldura sutil do alvo -->
+            <rect x="2" y="-1" width="72" height="72" rx="12" fill="#F0DB4F" fill-opacity="0.22" stroke="#F0DB4F" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <g transform="translate(6, 3)"><rect width="64" height="64" rx="10" fill="#F0DB4F" stroke="#FEF08A" stroke-width="2.5"/><text x="41" y="49" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="31" font-weight="900" fill="#18181B">JS</text></g>
+            <!-- Etiqueta compacta abaixo -->
+            <rect x="10" y="75" width="56" height="14" rx="2" fill="#09090B" fill-opacity="0.85" stroke="#F0DB4F" stroke-width="1"/>
+            <text x="38" y="85" text-anchor="middle" font-family="Courier New,monospace" font-size="9.5" font-weight="700" fill="#F8FAFC">JavaScript</text>
+          </g>
+        </g>
+        <g class="boom-5">
+          <!-- Explosão pixelada estilo retro -->
+          <rect x="-26" y="-26" width="14" height="14" fill="#FEF08A"/>
+          <rect x="14" y="-22" width="12" height="12" fill="#F97316"/>
+          <rect x="-18" y="10" width="16" height="16" fill="#EF4444"/>
+          <rect x="10" y="12" width="14" height="14" fill="#FEF08A"/>
+          <rect x="-8" y="-10" width="20" height="20" fill="#FFFFFF"/>
+          <rect x="-38" y="-4" width="10" height="10" fill="#F0DB4F"/>
+          <rect x="30" y="-6" width="10" height="10" fill="#F0DB4F"/>
+          <rect x="-4" y="-38" width="10" height="10" fill="#F97316"/>
+          <rect x="-6" y="30" width="10" height="10" fill="#EF4444"/>
+          <text x="0" y="-42" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="900" fill="#FDE047">+100</text>
+        </g>
+        
+    
+        <!-- Flash de luz do disparo no corredor -->
+        <rect class="screen-flash" x="0" y="0" width="840" height="274" fill="#FDE047"/>
+
+        <!-- Arma central em primeira pessoa -->
+        <g class="weapon">
+          <!-- Muzzle flash starburst (wrapper posiciona; classe .muzzle anima escala sem sobrescrever translate) -->
+          <g transform="translate(420, 174)">
+            <g class="muzzle">
+              <polygon points="0,-58 11,-20 46,-36 19,-6 52,12 14,14 0,28 -14,14 -52,12 -19,-6 -46,-36 -11,-20" fill="#F97316"/>
+              <polygon points="0,-40 7,-14 30,-24 12,-4 32,8 8,8 0,18 -8,8 -32,8 -12,-4 -30,-24 -7,-14" fill="#FEF08A"/>
+              <circle cx="0" cy="-2" r="12" fill="#FFFFFF"/>
+            </g>
+          </g>
+
+          <!-- Corpo da arma (estilo escopeta/blaster central simétrico) -->
+          <rect x="394" y="180" width="52" height="106" rx="4" fill="#18181B"/>
+          <!-- Cano duplo / trilha metálica -->
+          <rect x="401" y="176" width="17" height="72" rx="2" fill="url(#barrelMetal)" stroke="#09090B" stroke-width="1.5"/>
+          <rect x="422" y="176" width="17" height="72" rx="2" fill="url(#barrelMetal)" stroke="#09090B" stroke-width="1.5"/>
+          <!-- Massa de mira -->
+          <polygon points="417,170 423,170 421,178 419,178" fill="#EF4444"/>
+          <!-- Telha/coronha de madeira escura -->
+          <rect x="386" y="226" width="68" height="40" rx="5" fill="#5C3A21" stroke="#2D1B0E" stroke-width="2"/>
+          <line x1="392" y1="234" x2="448" y2="234" stroke="#3E2513" stroke-width="2"/>
+          <line x1="392" y1="244" x2="448" y2="244" stroke="#3E2513" stroke-width="2"/>
+          <line x1="392" y1="254" x2="448" y2="254" stroke="#3E2513" stroke-width="2"/>
+          <!-- Luva/mão estilo retro na base -->
+          <rect x="372" y="256" width="96" height="32" rx="8" fill="#3F3F46" stroke="#18181B" stroke-width="2"/>
+          <rect x="388" y="258" width="64" height="14" rx="4" fill="#71717A" opacity="0.5"/>
+        </g>
+      </g>
+    
+    
+      <!-- Barra HUD inferior estilo Doom (1993) -->
+      <rect x="0" y="274" width="840" height="66" rx="0" fill="url(#hudMetal)"/>
+      <line x1="0" y1="274" x2="840" y2="274" stroke="#A1A1AA" stroke-width="2"/>
+      <line x1="0" y1="276" x2="840" y2="276" stroke="#18181B" stroke-width="2"/>
+
+      <!-- Separadores verticais chanfrados -->
+      <line x1="150" y1="276" x2="150" y2="340" stroke="#18181B" stroke-width="2"/>
+      <line x1="252" y1="276" x2="252" y2="340" stroke="#18181B" stroke-width="2"/>
+      <line x1="372" y1="276" x2="372" y2="340" stroke="#18181B" stroke-width="2"/>
+      <line x1="468" y1="276" x2="468" y2="340" stroke="#18181B" stroke-width="2"/>
+      <line x1="606" y1="276" x2="606" y2="340" stroke="#18181B" stroke-width="2"/>
+      <line x1="708" y1="276" x2="708" y2="340" stroke="#18181B" stroke-width="2"/>
+
+      <!-- AMMO -->
+      <text class="hud-vis-0" x="76" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">50</text><text class="hud-vis-1" x="76" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">49</text><text class="hud-vis-2" x="76" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">48</text><text class="hud-vis-3" x="76" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">47</text><text class="hud-vis-4" x="76" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">46</text><text class="hud-vis-5" x="76" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">45</text>
+      <text x="76" y="330" text-anchor="middle" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#D4D4D8">AMMO</text>
+
+      <!-- HEALTH -->
+      <text x="201" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="23" font-weight="900" fill="#DC2626">100%</text>
+      <text x="201" y="330" text-anchor="middle" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#D4D4D8">HEALTH</text>
+
+      <!-- TARGET / LANGUAGE -->
+      <rect x="264" y="284" width="96" height="46" rx="2" fill="#18181B" stroke="#3F3F46" stroke-width="1"/>
+      <g class="hud-vis-0"><text x="312" y="305" text-anchor="middle" font-family="Courier New,monospace" font-size="18" font-weight="900" fill="#F8FAFC">DART</text><text x="312" y="324" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="700" fill="#0175C2">33,5%</text></g><g class="hud-vis-1"><text x="312" y="305" text-anchor="middle" font-family="Courier New,monospace" font-size="18" font-weight="900" fill="#F8FAFC">JAVA</text><text x="312" y="324" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="700" fill="#E76F00">23,1%</text></g><g class="hud-vis-2"><text x="312" y="305" text-anchor="middle" font-family="Courier New,monospace" font-size="18" font-weight="900" fill="#F8FAFC">C#</text><text x="312" y="324" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="700" fill="#9B4F96">22,2%</text></g><g class="hud-vis-3"><text x="312" y="305" text-anchor="middle" font-family="Courier New,monospace" font-size="18" font-weight="900" fill="#F8FAFC">PYTHON</text><text x="312" y="324" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="700" fill="#3776AB">11,4%</text></g><g class="hud-vis-4"><text x="312" y="305" text-anchor="middle" font-family="Courier New,monospace" font-size="18" font-weight="900" fill="#F8FAFC">TS</text><text x="312" y="324" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="700" fill="#3178C6">3,4%</text></g><g class="hud-vis-5"><text x="312" y="305" text-anchor="middle" font-family="Courier New,monospace" font-size="18" font-weight="900" fill="#F8FAFC">JS</text><text x="312" y="324" text-anchor="middle" font-family="Courier New,monospace" font-size="13" font-weight="700" fill="#F0DB4F">3,0%</text></g>
+
+      <!-- Rosto pixel-art original (dev de capacete) -->
+      <g transform="translate(394, 281)">
+        <rect x="0" y="0" width="52" height="52" fill="#18181B" stroke="#71717A" stroke-width="1.5"/>
+        <!-- Capacete/cabelo -->
+        <rect x="10" y="6" width="32" height="10" fill="#475569"/>
+        <rect x="8" y="10" width="36" height="6" fill="#334155"/>
+        <!-- Rosto -->
+        <rect x="12" y="16" width="28" height="28" fill="#F1C27D"/>
+        <!-- Olhos normal -->
+        <rect x="17" y="24" width="5" height="5" fill="#1E293B"/>
+        <rect x="30" y="24" width="5" height="5" fill="#1E293B"/>
+        <!-- Boca normal (sorriso confiante) -->
+        <rect x="20" y="35" width="12" height="3" fill="#78350F"/>
+        <!-- Expressão no disparo (olhos amarelos / grito) -->
+        <g class="face-fire">
+          <rect x="16" y="23" width="7" height="7" fill="#FDE047"/>
+          <rect x="29" y="23" width="7" height="7" fill="#FDE047"/>
+          <rect x="18" y="33" width="16" height="7" fill="#FFFFFF" stroke="#7F1D1D" stroke-width="1"/>
+        </g>
+        <!-- Óculos/visor discreto -->
+        <rect x="12" y="14" width="28" height="4" fill="#2563EB"/>
+      </g>
+
+      <!-- KILLS -->
+      <text class="hud-vis-0" x="556" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">1/6</text><text class="hud-vis-1" x="556" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">2/6</text><text class="hud-vis-2" x="556" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">3/6</text><text class="hud-vis-3" x="556" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">4/6</text><text class="hud-vis-4" x="556" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">5/6</text><text class="hud-vis-5" x="556" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="25" font-weight="900" fill="#DC2626">6/6</text>
+      <text x="556" y="330" text-anchor="middle" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#D4D4D8">STACK</text>
+
+      <!-- ARMOR -->
+      <text x="657" y="311" text-anchor="middle" font-family="Courier New,monospace" font-size="23" font-weight="900" fill="#DC2626">100%</text>
+      <text x="657" y="330" text-anchor="middle" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#D4D4D8">ARMOR</text>
+
+      <!-- Mini slots das linguagens (1..6) -->
+      <g><rect x="720" y="286" width="26" height="19" fill="#27272A" stroke="#52525B" stroke-width="1"/><rect class="hud-vis-0" x="720" y="286" width="26" height="19" fill="#7F1D1D" stroke="#FDE047" stroke-width="1.5"/><text x="733" y="299.5" text-anchor="middle" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#E4E4E7">1</text></g><g><rect x="754" y="286" width="26" height="19" fill="#27272A" stroke="#52525B" stroke-width="1"/><rect class="hud-vis-1" x="754" y="286" width="26" height="19" fill="#7F1D1D" stroke="#FDE047" stroke-width="1.5"/><text x="767" y="299.5" text-anchor="middle" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#E4E4E7">2</text></g><g><rect x="788" y="286" width="26" height="19" fill="#27272A" stroke="#52525B" stroke-width="1"/><rect class="hud-vis-2" x="788" y="286" width="26" height="19" fill="#7F1D1D" stroke="#FDE047" stroke-width="1.5"/><text x="801" y="299.5" text-anchor="middle" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#E4E4E7">3</text></g><g><rect x="720" y="310" width="26" height="19" fill="#27272A" stroke="#52525B" stroke-width="1"/><rect class="hud-vis-3" x="720" y="310" width="26" height="19" fill="#7F1D1D" stroke="#FDE047" stroke-width="1.5"/><text x="733" y="323.5" text-anchor="middle" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#E4E4E7">4</text></g><g><rect x="754" y="310" width="26" height="19" fill="#27272A" stroke="#52525B" stroke-width="1"/><rect class="hud-vis-4" x="754" y="310" width="26" height="19" fill="#7F1D1D" stroke="#FDE047" stroke-width="1.5"/><text x="767" y="323.5" text-anchor="middle" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#E4E4E7">5</text></g><g><rect x="788" y="310" width="26" height="19" fill="#27272A" stroke="#52525B" stroke-width="1"/><rect class="hud-vis-5" x="788" y="310" width="26" height="19" fill="#7F1D1D" stroke="#FDE047" stroke-width="1.5"/><text x="801" y="323.5" text-anchor="middle" font-family="Courier New,monospace" font-size="11" font-weight="900" fill="#E4E4E7">6</text></g>
+    
+  </g>
+  <rect x="0.75" y="0.75" width="838.5" height="338.5" rx="10" fill="none" stroke="#30363D" stroke-width="1.5"/>
+</svg>
