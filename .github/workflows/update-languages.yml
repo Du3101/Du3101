@@ -1,0 +1,53 @@
+name: Atualizar gráfico de tecnologias
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-languages-svg
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    name: Gerar SVGs de linguagens (claro e escuro)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Gerar gráficos SVG
+        env:
+          GITHUB_LOGIN: Du3101
+          PORTFOLIO_READ_TOKEN: ${{ secrets.PORTFOLIO_READ_TOKEN }}
+          EXTRA_PUBLIC_REPOS: Edudu720/Memora,Edudu720/cosmic-atlas
+          OUTPUT_DIR: assets
+        run: |
+          if [ -z "$PORTFOLIO_READ_TOKEN" ] && [ -f assets/.languages.sig ]; then
+            echo "PORTFOLIO_READ_TOKEN ainda não configurado; mantendo SVGs atuais para não omitir C#/TypeScript."
+            exit 0
+          fi
+          python3 scripts/generate_languages_svg.py
+
+      - name: Commitar SVGs se houver alteração
+        run: |
+          if [ -n "$(git status --porcelain assets/languages-light.svg assets/languages-dark.svg assets/.languages.sig)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add assets/languages-light.svg assets/languages-dark.svg assets/.languages.sig
+            git commit -m "chore: atualiza grafico de tecnologias"
+            git push
+          else
+            echo "Nenhuma alteração nos percentuais de linguagem."
+          fi

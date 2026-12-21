@@ -136,6 +136,14 @@ Projeto de **processamento de linguagem natural (NLP) voltado ao português bras
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/languages-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/languages-light.svg">
+    <img alt="Tecnologias mais utilizadas — Eduardo Moraes Trevisan" src="./assets/languages-light.svg" width="840">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api?username=Du3101&show_icons=true&include_all_commits=true&hide_rank=true&hide=issues&hide_border=true&theme=github_dark&bg_color=0D1117&title_color=60A5FA&icon_color=60A5FA&text_color=C9D1D9">
     <source media="(prefers-color-scheme: light)" srcset="https://github-readme-stats.vercel.app/api?username=Du3101&show_icons=true&include_all_commits=true&hide_rank=true&hide=issues&hide_border=true&theme=default&bg_color=FFFFFF&title_color=2563EB&icon_color=2563EB&text_color=1E293B">
     <img alt="Estatísticas do GitHub — Du3101" src="https://github-readme-stats.vercel.app/api?username=Du3101&show_icons=true&include_all_commits=true&hide_rank=true&hide=issues&hide_border=true&theme=default" width="460">
