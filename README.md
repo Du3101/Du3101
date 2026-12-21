@@ -48,7 +48,7 @@ I build software with clean, modular architecture, clear domain modeling, automa
 
 - **Português:** Nativo
 - **Inglês:** Avançado — certificado **TOEIC Listening & Reading: 870 pontos** *(2025)*
-- **Curso complementar *(não experiência profissional)*:**
+- **Curso complementar:**
   - *C# COMPLETO: Programação Orientada a Objetos + Projetos* — Udemy, 38h *(2026)*
 
 ---
@@ -66,7 +66,7 @@ I build software with clean, modular architecture, clear domain modeling, automa
 
 ## Tecnologias utilizadas em projetos
 
-> **Transparência técnica:** as tecnologias abaixo refletem o uso prático em **projetos acadêmicos, colaborativos e pessoais** — não indicam senioridade corporativa consolidada.
+> Tecnologias aplicadas nos projetos abaixo, organizadas por contexto de uso.
 
 ### Projetos públicos (acadêmicos e colaborativos)
 
@@ -78,12 +78,12 @@ I build software with clean, modular architecture, clear domain modeling, automa
 - **Qualidade, DevOps e ferramentas:** JUnit 5 · MockMvc · Testcontainers *(no Memora)* · Docker · Git · GitHub Actions · Maven · Render · GitHub Pages
 - **Arquitetura e práticas:** Design Patterns (GoF) · Clean Architecture · RBAC · Spec-Driven Development · UML · Acessibilidade (WCAG)
 
-### Projetos privados em desenvolvimento *(apenas menção conceitual)*
+### Projetos privados em desenvolvimento
 
 - **Desktop / .NET *(Capricórnio)*:** C# · .NET · WPF · Clean Architecture · Entity Framework Core · SQLite · Ollama
 - **Web / IA & NLP *(VerumIA)*:** Python · FastAPI · React · TypeScript · Tailwind CSS · PostgreSQL · Redis · MinIO · ONNX Runtime · scikit-learn
 
-### Outras tecnologias já estudadas *(sem repositório público analisado)*
+### Outras tecnologias estudadas
 
 `ASP.NET Core` · `.NET MAUI` · `Node.js` · `MySQL` · `SQL Server`
 
@@ -97,7 +97,7 @@ I build software with clean, modular architecture, clear domain modeling, automa
 - **Problema:** modelar e integrar regras reais de comércio eletrônico (catálogo recursivo, combos, concorrência em estoque, motor de promoções, checkout, pagamento e auditoria) sem acoplamento excessivo.
 - **Stack principal:** Java 21 · Spring Boot 3.4.5 · Spring Security (RBAC) · Spring Data JPA · Flyway (`V1`–`V3`) · H2 / PostgreSQL · OpenAPI/Swagger · HTML5 / CSS3 / JS ES Modules · JUnit 5 / MockMvc.
 - **Principais funcionalidades:** controle de acesso por perfis, catálogo hierárquico e combos, reserva de estoque concorrente com lock pessimista, 4 mecânicas de promoção e cupons, checkout com máquina de estados e portal web SPA com modo claro/escuro acessível (WCAG AA).
-- **Minha participação *(auditoria de 21/12/2026 — 17 de 26 commits analisados na `main`)*:** configuração inicial e fundação Spring Boot/Flyway/Security, implementação completa do **Módulo 1** (Identidade, Catálogo, Estoque e Auditoria + UML), **Módulo 4** (Portal Web SPA e extensões REST), **Módulo 5** (Redesign visual e Dark Mode anti-FOUC) e integração via PRs dos Módulos 2 (`@Edudu720`) e 3 (`@Henrique-Sandrini`).
+- **Minha participação *(17 de 26 commits na entrega acadêmica original na `main`, ref. dez/2026)*:** configuração inicial e fundação Spring Boot/Flyway/Security, implementação completa do **Módulo 1** (Identidade, Catálogo, Estoque e Auditoria + UML), **Módulo 4** (Portal Web SPA e extensões REST), **Módulo 5** (Redesign visual e Dark Mode anti-FOUC) e integração via PRs dos Módulos 2 (`@Edudu720`) e 3 (`@Henrique-Sandrini`).
 
 ---
 
@@ -109,20 +109,20 @@ I build software with clean, modular architecture, clear domain modeling, automa
 - **Problema:** reduzir a exclusão digital de pessoas idosas por meio de um companheiro que **ensina o passo a passo** de aplicativos e protege contra golpes, em vez de apenas executar tarefas pelo usuário.
 - **Stack principal:** Flutter / Dart · Java 21 / Spring Boot 4.1 · PostgreSQL · Flyway · Testcontainers · ESP32 · MQTT · GitHub Actions.
 - **Principais funcionalidades:** assistente educadora, 16 guias visuais numerados, análise antigolpes, localizador de serviços essenciais, portal web tutorial (WCAG AAA) e monitoramento IoT de quedas/batimentos com botão SOS.
-- **Minha participação *(auditoria de 21/12/2026 — 61 commits analisados, 2º maior contribuidor)*:** módulo de **Cuidado & IoT** (`spec 005` — ESP32 com MPU6050/PulseSensor, protocolo MQTT 3.1.1, sanitização de broker/tópico, reconexão e alerta de queda via WhatsApp), criação e redesenho do **Site Tutorial Acessível** (`specs 012/017`), **foto de perfil local** (`spec 011`), sanitização de guias e melhorias de acessibilidade (`BotaoBase`, escalonamento a 200%, `CaixaDeEtapa`), manutenção de CI (Flutter `3.47.7`) e revisão/integração de PRs.
+- **Minha participação *(61 commits, 2º maior contribuidor, ref. dez/2026)*:** módulo de **Cuidado & IoT** (`spec 005` — ESP32 com MPU6050/PulseSensor, protocolo MQTT 3.1.1, sanitização de broker/tópico, reconexão e alerta de queda via WhatsApp), criação e redesenho do **Site Tutorial Acessível** (`specs 012/017`), **foto de perfil local** (`spec 011`), sanitização de guias e melhorias de acessibilidade (`BotaoBase`, escalonamento a 200%, `CaixaDeEtapa`), manutenção de CI (Flutter `3.47.7`) e revisão/integração de PRs.
 
 ### [Cosmic Atlas](https://github.com/Edudu720/cosmic-atlas) · [Demo ao vivo](https://edudu720.github.io/cosmic-atlas/)
 > Projeto web interativo complementar · **Colaborador no repositório de `@Edudu720`**
 
 - **Problema:** proporcionar uma experiência interativa de exploração espacial em 3D consumindo dados dinâmicos de APIs públicas no navegador.
 - **Stack principal:** JavaScript (ES Modules) · Three.js · Vite · HTML5 / CSS3 · GitHub Actions / GitHub Pages.
-- **Minha participação *(auditoria de 21/12/2026 — 2 de 20 commits analisados)*:** consumo de APIs com tentativa de fixação de 6 planetas únicos por sistema solar e ajustes gráficos em planetas e estrelas.
+- **Minha participação *(2 de 20 commits, ref. dez/2026)*:** consumo de APIs com tentativa de fixação de 6 planetas únicos por sistema solar e ajustes gráficos em planetas e estrelas.
 
 ---
 
-## Projetos em desenvolvimento privado *(visão conceitual)*
+## Projetos privados em desenvolvimento
 
-> Os projetos abaixo permanecem em **repositórios privados**, sem código ou links públicos. As descrições apresentam apenas o escopo conceitual.
+> Projetos mantidos em repositórios privados; abaixo está um resumo do escopo de cada um.
 
 ### Capricórnio *(apelido: Capri)* — *Projeto privado*
 Assistente pessoal para Windows com **processamento local prioritário**, arquitetura organizada e **automações controladas**, priorizando privacidade e supervisão explícita do usuário antes de ações externas.
@@ -136,13 +136,11 @@ Projeto de **processamento de linguagem natural (NLP) voltado ao português bras
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api?username=Du3101&show_icons=true&include_all_commits=true&hide_border=true&theme=github_dark&bg_color=0D1117&title_color=60A5FA&icon_color=60A5FA&text_color=C9D1D9">
-    <source media="(prefers-color-scheme: light)" srcset="https://github-readme-stats.vercel.app/api?username=Du3101&show_icons=true&include_all_commits=true&hide_border=true&theme=default&bg_color=FFFFFF&title_color=2563EB&icon_color=2563EB&text_color=1E293B">
-    <img alt="Estatísticas do GitHub — Du3101" src="https://github-readme-stats.vercel.app/api?username=Du3101&show_icons=true&include_all_commits=true&hide_border=true&theme=default" width="460">
+    <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api?username=Du3101&show_icons=true&include_all_commits=true&hide_rank=true&hide=issues&hide_border=true&theme=github_dark&bg_color=0D1117&title_color=60A5FA&icon_color=60A5FA&text_color=C9D1D9">
+    <source media="(prefers-color-scheme: light)" srcset="https://github-readme-stats.vercel.app/api?username=Du3101&show_icons=true&include_all_commits=true&hide_rank=true&hide=issues&hide_border=true&theme=default&bg_color=FFFFFF&title_color=2563EB&icon_color=2563EB&text_color=1E293B">
+    <img alt="Estatísticas do GitHub — Du3101" src="https://github-readme-stats.vercel.app/api?username=Du3101&show_icons=true&include_all_commits=true&hide_rank=true&hide=issues&hide_border=true&theme=default" width="460">
   </picture>
 </p>
-
-> *O gráfico completo de contribuições (incluindo atividade privada após habilitar a opção nas configurações do GitHub) é exibido nativamente logo abaixo deste perfil. O serviço externo `github-readme-activity-graph` foi descartado por retornar `HTTP 402` durante a verificação técnica.*
 
 ---
 
