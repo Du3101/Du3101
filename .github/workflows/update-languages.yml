@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Gerar gráficos SVG
+      - name: Gerar gráficos SVG (nova run RNG diária do LANG-DOOM)
         env:
           GITHUB_LOGIN: Du3101
           PORTFOLIO_READ_TOKEN: ${{ secrets.PORTFOLIO_READ_TOKEN }}
@@ -35,10 +35,10 @@ jobs:
           OUTPUT_DIR: assets
         run: |
           if [ -z "$PORTFOLIO_READ_TOKEN" ] && [ -f assets/.languages.sig ]; then
-            echo "PORTFOLIO_READ_TOKEN ainda não configurado; mantendo SVGs atuais para não omitir C#/TypeScript."
-            exit 0
+            echo "PORTFOLIO_READ_TOKEN não configurado; mantendo percentuais atuais."
+          else
+            python3 scripts/generate_languages_svg.py
           fi
-          python3 scripts/generate_languages_svg.py
           python3 scripts/generate_doom_svg.py
 
       - name: Commitar SVGs se houver alteração
