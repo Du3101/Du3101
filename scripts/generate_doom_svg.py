@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """
 Gera animação SVG pura (CSS @keyframes, zero JS — compatível com GitHub README)
-com estética autêntica de FPS 320x200 pixel-art de 1993 (corredor em perspectiva
-com texturas procedurais de pedra/musgo/tech-panel, escurecimento por distância,
-arma metálica pixelada com muzzle flash flamejante, explosão de pixels e barra
-HUD inferior em pedra chanfrada com fonte bitmap vermelha e rosto pixel-art).
+inspirada na estética de FPS pixel-art de 1993:
+- Corredor infinito em movimento contínuo (câmera avançando com head-bob + 8 frames
+  em perspectiva com texturas procedurais de pedra/musgo/tech-panel e luzes no teto)
+- Arma metálica pixelada com muzzle flash flamejante e recuo
+- Logos reais das 6 principais linguagens sendo alvejados e destruídos
+- Barra HUD inferior em pedra chanfrada (STBAR) com fonte bitmap 3D e
+  gato de capacete militar em pixel-art olhando pros lados e com sorriso maníaco ao atirar!
 
-100% procedural e original (zero sprites/WADs de terceiros, zero dependências
-além da biblioteca padrão do Python 3).
+100% procedural (zero dependências além da biblioteca padrão do Python 3).
 """
 
 from __future__ import annotations
@@ -80,7 +82,7 @@ def encode_png_rgba(w: int, h: int, pixels: bytearray) -> str:
     raw = bytearray()
     stride = w * 4
     for y in range(h):
-        raw.append(0)  # filter type 0
+        raw.append(0)
         raw.extend(pixels[y * stride : (y + 1) * stride])
 
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
@@ -91,10 +93,10 @@ def encode_png_rgba(w: int, h: int, pixels: bytearray) -> str:
 def set_px(buf: bytearray, w: int, h: int, x: int, y: int, r: int, g: int, b: int, a: int = 255) -> None:
     if 0 <= x < w and 0 <= y < h:
         i = (y * w + x) * 4
-        buf[i] = max(0, min(255, r))
-        buf[i + 1] = max(0, min(255, g))
-        buf[i + 2] = max(0, min(255, b))
-        buf[i + 3] = max(0, min(255, a))
+        buf[i] = max(0, min(255, int(r)))
+        buf[i + 1] = max(0, min(255, int(g)))
+        buf[i + 2] = max(0, min(255, int(b)))
+        buf[i + 3] = max(0, min(255, int(a)))
 
 
 def hash2(x: int, y: int, seed: int = 0) -> int:
@@ -108,206 +110,172 @@ def clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Texturas procedurais 1993 (cobblestone, tijolo/musgo, teto, tech-panel)
+# Texturas procedurais 1993 (repetição periódica perfeita para loop contínuo)
 # ---------------------------------------------------------------------------
 def tex_cobble(u: float, v: float) -> Tuple[int, int, int]:
-    tx = int(u * 32) % 32
-    ty = int(v * 32) % 32
-    # Grade irregular de pedras
-    row = ty // 8
-    off = 8 if (row % 2 == 1) else 0
-    bx = (tx + off) % 16
-    by = ty % 8
-    n = (hash2(tx, ty, 11) - 128) * 0.22
-    cell_var = (hash2((tx + off) // 16, row, 23) - 128) * 0.14
-    edge = 1 if (bx == 0 or by == 0) else 0
-    hi = 1 if (bx == 1 or by == 1) else 0
+    tx = int(u * 24) % 24
+    ty = int(v * 24) % 24
+    row = ty // 6
+    off = 6 if (row % 2 == 1) else 0
+    bx = (tx + off) % 12
+    by = ty % 6
+    n = (hash2(tx, ty, 11) - 128) * 0.16
+    cell_var = (hash2((tx + off) // 12, row, 23) - 128) * 0.12
     base = 104 + n + cell_var
-    if edge:
+    if bx == 0 or by == 0:
         base -= 44
-    elif hi:
-        base += 16
+    elif bx == 1 or by == 1:
+        base += 14
     return (int(base), int(base - 2), int(base - 5))
 
 
 def tex_ceiling(u: float, v: float) -> Tuple[int, int, int]:
-    tx = int(u * 32) % 32
-    ty = int(v * 32) % 32
-    n = (hash2(tx, ty, 31) - 128) * 0.25
-    seam = (tx % 16 == 0) or (ty % 16 == 0)
-    base = 66 + n
-    if seam:
+    tx = int(u * 24) % 24
+    ty = int(v * 24) % 24
+    n = (hash2(tx, ty, 31) - 128) * 0.18
+    base = 64 + n
+    if tx % 12 == 0 or ty % 12 == 0:
         base -= 22
     return (int(base + 4), int(base), int(base - 6))
 
 
 def tex_wall_brick_moss(u: float, v: float, is_left: bool) -> Tuple[int, int, int]:
-    tx = int(u * 64) % 64
-    ty = int(v * 64) % 64
-    n = (hash2(tx, ty, 47) - 128) * 0.22
+    tx = int(u * 48) % 48
+    ty = int(v * 48) % 48
+    n = (hash2(tx, ty, 47) - 128) * 0.18
 
-    # Painel de computador na parede esquerda perto do jogador (como imagem 1)
-    if is_left and 0.14 <= u <= 0.48 and 0.14 <= v <= 0.56:
-        lx = int((u - 0.14) / 0.34 * 32)
-        ly = int((v - 0.14) / 0.42 * 24)
-        if lx in (0, 31) or ly in (0, 23):
-            return (34, 34, 36)
-        base = 52 + (hash2(lx, ly, 7) - 128) * 0.10
-        # Faixas de LEDs verdes/azuis/vermelhos estilo tech-base 1993
-        if 4 <= ly <= 6 and lx % 3 != 0 and 3 <= lx <= 16:
-            return (34, 197, 94) if hash2(lx, ly, 9) > 90 else (18, 60, 36)
-        if 10 <= ly <= 13 and 4 <= lx <= 14:
+    # Painel de computador repetido a cada segmento na parede esquerda
+    if is_left and 14 <= tx <= 30 and 10 <= ty <= 28:
+        lx = tx - 14
+        ly = ty - 10
+        if lx in (0, 16) or ly in (0, 18):
+            return (30, 30, 32)
+        base = 50 + (hash2(lx, ly, 7) - 128) * 0.10
+        if 3 <= ly <= 4 and lx % 2 == 0 and 2 <= lx <= 9:
+            return (34, 197, 94) if hash2(lx, ly, 9) > 85 else (18, 60, 36)
+        if 7 <= ly <= 9 and 2 <= lx <= 8:
             return (37, 99, 235) if (lx + ly) % 2 == 0 else (30, 58, 138)
-        if 16 <= ly <= 18 and 18 <= lx <= 27:
-            return (220, 38, 38) if hash2(lx, ly, 12) > 130 else (70, 20, 20)
-        if 4 <= ly <= 12 and 20 <= lx <= 28:
+        if 13 <= ly <= 15 and 9 <= lx <= 14:
+            return (220, 38, 38) if hash2(lx, ly, 12) > 120 else (70, 20, 20)
+        if 3 <= ly <= 9 and 11 <= lx <= 14:
             return (195, 205, 195) if (ly % 2 == 0) else (78, 86, 80)
         return (int(base), int(base + 2), int(base + 4))
 
-    # Rodapé metálico marrom/cinza
-    if ty > 54 or ty < 6:
+    # Rodapé metálico e topo
+    if ty > 40 or ty < 5:
         r, g, b = 78 + n, 68 + n, 58 + n
-        if ty in (6, 54) or tx % 16 == 0:
+        if ty in (5, 40) or tx % 12 == 0:
             r -= 24; g -= 24; b -= 22
         return (int(r), int(g), int(b))
 
-    # Costelas metálicas verticais
-    if tx % 32 in (0, 1, 31):
-        base = 64 + n
+    # Costelas metálicas verticais com farol vermelho no topo da costela
+    if tx in (0, 1, 47):
+        if 14 <= ty <= 24 and tx == 1:
+            return (235, 52, 42)
+        base = 62 + n
         return (int(base + 4), int(base), int(base - 4))
 
-    # Tijolos cinza-bege com musgo/raízes marrons (mistura das refs 1 e 2)
-    row = ty // 8
-    off = 8 if row % 2 else 0
-    bx = (tx + off) % 16
-    by = ty % 8
-    mortar = (bx == 0 or by == 0)
-    moss_patch = hash2(tx // 3, ty // 3, 99)
-    vine = hash2(tx // 2, ty // 4, 151)
-
-    if mortar:
+    # Tijolos cinza-bege com musgo verde e raízes marrons
+    row = ty // 6
+    off = 6 if row % 2 else 0
+    bx = (tx + off) % 12
+    by = ty % 6
+    if bx == 0 or by == 0:
         return (int(34 + n * 0.4), int(36 + n * 0.4), int(30 + n * 0.4))
-    if moss_patch > 175 and ty > 22:
-        return (int(56 + n), int(84 + n), int(42 + n))
-    if vine > 192:
+    moss_patch = hash2(tx // 2, ty // 2, 99)
+    vine = hash2(tx // 2, ty // 3, 151)
+    if moss_patch > 175 and ty > 16:
+        return (int(56 + n), int(86 + n), int(42 + n))
+    if vine > 195:
         return (int(94 + n), int(64 + n), int(40 + n))
 
-    cell = (hash2((tx + off) // 16, row, 71) - 128) * 0.16
-    r = 122 + n + cell
-    g = 110 + n + cell
-    b = 96 + n + cell
-    return (int(r), int(g), int(b))
+    cell = (hash2((tx + off) // 12, row, 71) - 128) * 0.14
+    return (int(122 + n + cell), int(110 + n + cell), int(96 + n + cell))
 
 
-def render_corridor_bg() -> str:
-    """Renderiza corredor 320x152 em perspectiva real (ray/plane projection estilo 1993)."""
-    w, h = 320, 152
+def render_corridor_frame(cam_z: float, bob_y: float) -> str:
+    """
+    Renderiza 1 quadro 224x106 (escalado crisp com image-rendering: pixelated)
+    do corredor infinito em perspectiva, avançando em Z = cam_z.
+    O período de repetição ao longo de Z é exactamente 3.0 unidades!
+    """
+    w, h = 224, 106
     buf = bytearray(w * h * 4)
-    horizon = 72.0
+    horizon = 50.0 + bob_y
     cx = w / 2.0
     room_half_w = 1.65
     room_half_h = 1.05
-    max_z = 8.4  # parede de fundo com porta
+    max_z = 9.0
 
     for y in range(h):
         dy = y - horizon
         for x in range(w):
             dx = x - cx
-            # Profundidade para piso/teto e paredes laterais
-            z_floor = (room_half_h * 118.0 / abs(dy)) if abs(dy) > 0.5 else 999.0
-            z_wall = (room_half_w * 150.0 / abs(dx)) if abs(dx) > 0.5 else 999.0
-
+            z_floor = (room_half_h * 84.0 / abs(dy)) if abs(dy) > 0.45 else 999.0
+            z_wall = (room_half_w * 105.0 / abs(dx)) if abs(dx) > 0.45 else 999.0
             z = min(z_floor, z_wall, max_z)
 
-            if z == z_wall and z_wall < max_z:
-                # Parede lateral esquerda ou direita
-                u_world = z * 0.42
-                v_world = 0.5 + (dy * z / (room_half_h * 118.0)) * 0.5
-                r, g, b = tex_wall_brick_moss(u_world % 1.0, clamp(v_world, 0.0, 0.999), dx < 0)
-            elif z == z_floor and z_floor < max_z:
-                wx = dx * z / 150.0
+            if z >= max_z:
+                # Fundo escuro infinito no fim do corredor
+                r, g, b = 12, 11, 10
+            elif z == z_wall:
+                z_w = (z + cam_z) % 3.0
+                u_world = (z_w / 3.0) % 1.0
+                v_world = clamp(0.5 + (dy * z / (room_half_h * 84.0)) * 0.5, 0.0, 0.999)
+                r, g, b = tex_wall_brick_moss(u_world, v_world, dx < 0)
+            else:
+                z_w = (z + cam_z)
+                wx = dx * z / 105.0
                 if dy > 0:
-                    # Piso cobblestone
-                    r, g, b = tex_cobble(wx * 0.48, z * 0.48)
+                    r, g, b = tex_cobble(wx * 0.5, (z_w / 3.0))
                 else:
-                    # Teto com luminárias quadradas embutidas (igual ref 2)
-                    gz = z % 3.0
-                    if abs(wx) < 0.36 and 1.2 < gz < 1.9:
-                        lx = int((wx + 0.36) / 0.72 * 10)
-                        if lx in (0, 9):
+                    gz = z_w % 3.0
+                    if abs(wx) < 0.36 and 1.15 < gz < 1.85:
+                        lx = int((wx + 0.36) / 0.72 * 9)
+                        if lx in (0, 8):
                             r, g, b = (78, 66, 48)
                         elif lx % 2 == 0:
-                            r, g, b = (242, 240, 210)
+                            r, g, b = (242, 240, 208)
                         else:
-                            r, g, b = (110, 108, 92)
+                            r, g, b = (112, 108, 92)
                     else:
-                        r, g, b = tex_ceiling(wx * 0.5, z * 0.5)
-            else:
-                # Parede do fundo com porta blindada metálica
-                wx = dx * max_z / 150.0
-                wy = dy * max_z / (room_half_h * 118.0)
-                if -0.58 <= wx <= 0.58 and -0.45 <= wy <= 1.05:
-                    # Porta metálica 1993
-                    pu = int((wx + 0.58) / 1.16 * 40)
-                    pv = int((wy + 0.45) / 1.50 * 44)
-                    n = (hash2(pu, pv, 88) - 128) * 0.18
-                    if pu in (0, 39) or pv in (0, 43) or pu == 20:
-                        r, g, b = (28, 26, 26)
-                    elif 6 <= pv <= 12 and (5 <= pu <= 16 or 23 <= pu <= 34):
-                        r, g, b = (158, 128, 56) if (pu + pv) % 4 < 2 else (38, 34, 28)
-                    elif pu % 8 == 0 or pv % 11 == 0:
-                        r, g, b = (42, 38, 34)
-                    else:
-                        r, g, b = (82 + n, 76 + n, 70 + n)
-                else:
-                    r, g, b = tex_wall_brick_moss((wx * 0.35 + 0.5) % 1.0, clamp(wy * 0.5 + 0.5, 0.0, 0.999), False)
+                        r, g, b = tex_ceiling(wx * 0.5, (z_w / 3.0))
 
-            # Escurecimento por distância autêntico de 1993 (light diminishing + leve dithering)
-            dither = ((hash2(x, y, 5) / 255.0) - 0.5) * 0.045
-            shade = clamp(1.18 - (z / 9.2) + dither, 0.16, 1.08)
-            # Leve luz perto das luminárias do teto
-            if dy < 0 and z < 3.6 and abs(dx) < 60:
-                shade = clamp(shade + 0.12, 0.16, 1.15)
-            # Leve vinheta lateral de profundidade
-            r = int(r * shade)
-            g = int(g * shade)
-            b = int(b * shade)
+            # Escurecimento por distância estilo 1993 + quantização leve para ótimo compressão PNG
+            shade = clamp(1.16 - (z / 8.8), 0.12, 1.06)
+            if dy < 0 and z < 3.4 and abs(dx) < 42:
+                shade = clamp(shade + 0.12, 0.12, 1.12)
+            # Quantização sutil em múltiplos de 4 reduz drasticamente tamanho do PNG mantendo pixel-art crocante
+            r = (int(r * shade) // 4) * 4
+            g = (int(g * shade) // 4) * 4
+            b = (int(b * shade) // 4) * 4
             set_px(buf, w, h, x, y, r, g, b, 255)
 
-    # Pequenas luzes de aviso vermelhas nos pilares laterais
-    for lx in (18, 298):
-        for py in range(42, 62):
-            for px in range(lx, lx + 4):
-                col = (240, 52, 42) if 45 <= py <= 58 and lx + 1 <= px <= lx + 2 else (95, 22, 22)
-                set_px(buf, w, h, px, py, col[0], col[1], col[2], 255)
-
-    # Molduras escuras verticais sutis nas bordas (como ref 1)
+    # Molduras verticais escuras sutis nas laterais (como imagem 1)
     for y in range(h):
-        for x in list(range(0, 6)) + list(range(w - 6, w)):
-            n = (hash2(x, y, 121) - 128) * 0.25
-            base = int(42 + n)
+        for x in (0, 1, 2, 3, w - 4, w - 3, w - 2, w - 1):
+            n = (hash2(x, y, 121) - 128) * 0.2
+            base = (int(42 + n) // 4) * 4
             set_px(buf, w, h, x, y, base, base, base + 2, 255)
 
     return encode_png_rgba(w, h, buf)
 
 
 # ---------------------------------------------------------------------------
-# Arma pixel-art clássica (inspirada em shotgun/blaster 1993) + muzzle flash
+# Arma pixel-art clássica + muzzle flash flamejante
 # ---------------------------------------------------------------------------
 def render_gun(firing: bool) -> str:
     w, h = 112, 78
     buf = bytearray(w * h * 4)
 
-    # Muzzle flash flamejante em pixel-art (atrás/acima do cano, estilo ref 2 e 3)
     if firing:
-        cx, cy = 56, 30
+        cx, cy = 56, 28
         for y in range(0, 48):
             for x in range(18, 94):
                 dx = (x - cx) / 1.15
                 dy = (y - cy) * 1.12
                 ang = math.atan2(dy, dx)
                 dist = math.sqrt(dx * dx + dy * dy)
-                # Silhueta irregular em chamas
                 spikes = 16.0 + 9.0 * math.sin(ang * 5.0 + 0.6) + 6.0 * math.cos(ang * 9.0)
                 noise = (hash2(x, y, 301) / 255.0) * 6.5
                 if dist < spikes + noise and y < 44:
@@ -321,50 +289,241 @@ def render_gun(firing: bool) -> str:
                     else:
                         set_px(buf, w, h, x, y, 185, 28, 28, 255)
 
-    # Cano metálico duplo/grosso chanfrado com shading cilíndrico real
     for y in range(28, 60):
         half = 11 + int((y - 28) * 0.28)
         for x in range(56 - half, 56 + half):
             nx = (x - 56) / max(1.0, half)
             n = (hash2(x, y, 405) - 128) * 0.14
-            # Reflexo cilíndrico em 2 canos
             rib = math.cos(nx * math.pi * 2.0) * 0.5 + 0.5
             spec = 200 if abs(nx) < 0.16 else (152 if rib > 0.65 else 82)
             if abs(nx) > 0.88:
                 spec = 26
             if abs(nx) < 0.05 and y < 50:
-                spec = 18  # sulco central
+                spec = 18
             if firing:
                 spec = min(255, spec + 36)
-            r = int(spec + n + (28 if firing and y < 38 else 0))
-            g = int(spec + n + (10 if firing and y < 38 else 0))
-            b = int(spec + n - (18 if firing and y < 38 else 0))
-            set_px(buf, w, h, x, y, r, g, b, 255)
+            set_px(
+                buf, w, h, x, y,
+                spec + n + (28 if firing and y < 38 else 0),
+                spec + n + (10 if firing and y < 38 else 0),
+                spec + n - (18 if firing and y < 38 else 0),
+                255,
+            )
 
-    # Massa de mira metálica no topo
     for y in range(24, 30):
         for x in range(54, 58):
             set_px(buf, w, h, x, y, 36, 36, 40, 255)
     set_px(buf, w, h, 55, 24, 239, 68, 68, 255)
     set_px(buf, w, h, 56, 24, 239, 68, 68, 255)
 
-    # Base/coronha e braços cinza-escuro/marrom pixel-art
     for y in range(54, 78):
         half = 24 + int((y - 54) * 0.72)
         for x in range(56 - half, 56 + half):
             n = (hash2(x, y, 509) - 128) * 0.18
             nx = abs(x - 56) / max(1.0, half)
             if y < 64 and nx < 0.78:
-                # Bloco de madeira ranhurada
                 groove = -20 if (y % 3 == 0) else 0
-                set_px(buf, w, h, x, y, int(112 + n + groove), int(76 + n + groove), int(48 + n + groove), 255)
+                set_px(buf, w, h, x, y, 112 + n + groove, 76 + n + groove, 48 + n + groove, 255)
             elif nx > 0.74:
-                # Contorno / luva escura
-                set_px(buf, w, h, x, y, int(52 + n), int(50 + n), int(52 + n), 255)
+                set_px(buf, w, h, x, y, 52 + n, 50 + n, 52 + n, 255)
             else:
-                set_px(buf, w, h, x, y, int(74 + n), int(72 + n), int(76 + n), 255)
+                set_px(buf, w, h, x, y, 74 + n, 72 + n, 76 + n, 255)
         set_px(buf, w, h, 56 - half, y, 18, 16, 16, 255)
         set_px(buf, w, h, 56 + half - 1, y, 18, 16, 16, 255)
+
+    return encode_png_rgba(w, h, buf)
+
+
+# ---------------------------------------------------------------------------
+# Gato de Capacete Militar em pixel-art 28x32 (fiel à referência!)
+# Estados: idle, left, right, fire (sorriso maníaco com dentes + olhos acesos)
+# ---------------------------------------------------------------------------
+def render_cat_helmet(mode: str) -> str:
+    w, h = 28, 32
+    buf = bytearray(w * h * 4)
+
+    # Fundo escuro do mugshot (igual STBAR)
+    for y in range(h):
+        for x in range(w):
+            n = (hash2(x, y, 901) - 128) * 0.12
+            set_px(buf, w, h, x, y, 36 + n, 36 + n, 38 + n, 255)
+
+    # 1. Orelhas pontudas saindo acima/ao lado do capacete
+    def draw_ear(pts_fn):
+        for y in range(1, 12):
+            for x in range(w):
+                kind = pts_fn(x, y)
+                if kind == "outer":
+                    set_px(buf, w, h, x, y, 72, 58, 48, 255)
+                elif kind == "inner":
+                    set_px(buf, w, h, x, y, 148, 108, 98, 255)
+
+    def left_ear(x: int, y: int) -> str:
+        # Triângulo apontando em (4, 2)
+        if 2 <= y <= 10 and (3 <= x <= 3 + (y - 1) and x <= 8):
+            if 4 <= y <= 9 and 4 <= x <= 6 and x <= 3 + (y - 3):
+                return "inner"
+            return "outer"
+        return ""
+
+    def right_ear(x: int, y: int) -> str:
+        if 2 <= y <= 10 and (24 - (y - 1) <= x <= 24 and x >= 19):
+            if 4 <= y <= 9 and 21 <= x <= 23 and x >= 24 - (y - 3):
+                return "inner"
+            return "outer"
+        return ""
+
+    draw_ear(left_ear)
+    draw_ear(right_ear)
+
+    # 2. Pelagem tabby cinza-marrom da cabeça e peito fofo
+    for y in range(10, 32):
+        for x in range(w):
+            dx = abs(x - 13.5)
+            # Forma da cara arredondada + pescoço/peito largo na base
+            if y < 23:
+                in_face = dx <= 9.8
+            else:
+                in_face = dx <= (9.8 + (y - 23) * 0.38)
+            if not in_face:
+                continue
+
+            sh = 1.0 - (dx / 13.5) * 0.32
+            n = (hash2(x, y, 913) - 128) * 0.16
+            # Base marrom-acinzentada tabby
+            r, g, b = 152 + n, 134 + n, 118 + n
+
+            # Centro da testa e focinho mais claros (creme/cinza)
+            if dx <= 4.2 and 12 <= y <= 24:
+                r += 28; g += 26; b += 24
+            # Listras escuras tabby nas bochechas e pescoço (igual foto!)
+            if dx > 5.0 and y in (15, 16, 19, 20, 23, 24, 27, 28, 30):
+                r -= 54; g -= 50; b -= 46
+            # Listra vertical central no peito e manchas escuras sob o queixo
+            if y >= 25 and (dx in (3.5, 4.5) or (y in (28, 29) and dx < 2.2) or (y in (27, 30) and dx > 3.5)):
+                r -= 48; g -= 44; b -= 40
+            # Bochechas/almofadas do focinho mais clarinhas
+            if 18 <= y <= 22 and dx <= 5.5:
+                r += 24; g += 20; b += 16
+            # Contorno levemente rosado/sombreado na base da bochecha (como na foto)
+            if 22 <= y <= 25 and 3 <= x <= 9:
+                r += 26; g -= 16; b -= 16
+
+            set_px(buf, w, h, x, y, r * sh, g * sh, b * sh, 255)
+
+    # 3. Capacete militar oliva com textura telada e 2 barras brancas "||"
+    for y in range(2, 13):
+        for x in range(w):
+            dx = abs(x - 13.5)
+            # Cúpula arredondada do capacete M1
+            norm_y = (11.5 - y) / 9.5
+            if norm_y < 0:
+                continue
+            half_w = math.sqrt(max(0.0, 1.0 - norm_y * norm_y)) * 10.6
+            if y == 11:
+                half_w = 11.4  # aba frontal larga
+            if y == 12:
+                half_w = 11.8
+                if dx > 11.8:
+                    continue
+                if dx < 9.5:
+                    continue  # só as pontas da aba curva descem
+            if dx <= half_w:
+                sh = 1.0 - (dx / 13.0) * 0.36
+                n = (hash2(x, y, 929) - 128) * 0.16
+                # Malha / telinha cruzada no capacete
+                net = -16 if ((x + y) % 3 == 0 or (x - y) % 3 == 0) else 6
+                r = (92 + n + net) * sh
+                g = (88 + n + net) * sh
+                b = (68 + n + net) * sh
+                # Sombra da aba inferior
+                if y == 11:
+                    r *= 0.65; g *= 0.65; b *= 0.65
+                set_px(buf, w, h, x, y, r, g, b, 255)
+
+    # Duas barras verticais de capitão "||" na testa do capacete (detalhe icônico da foto!)
+    for py in range(7, 10):
+        set_px(buf, w, h, 12, py, 198, 196, 184, 255)
+        set_px(buf, w, h, 15, py, 198, 196, 184, 255)
+
+    # Alça solta balançando na esquerda e presa na direita (igual à foto!)
+    strap_left = [(3, 12), (3, 13), (3, 14), (3, 15), (2, 16), (2, 17), (2, 18), (2, 19), (2, 20), (3, 21), (3, 22), (4, 23)]
+    for sx, sy in strap_left:
+        set_px(buf, w, h, sx, sy, 58, 52, 42, 255)
+        set_px(buf, w, h, sx + 1, sy, 92, 84, 68, 255)
+    for sy in range(12, 20):
+        set_px(buf, w, h, 24, sy, 58, 52, 42, 255)
+
+    # 4. Olhos grandes e expressivos (deslocamento left/right ou olhar maníaco no disparo!)
+    eye_shift = -1 if mode == "left" else (1 if mode == "right" else 0)
+    # Contorno escuro dos olhos de gato (amêndoa)
+    for ex_base in (7, 16):
+        for py in range(13, 18):
+            for px in range(ex_base, ex_base + 5):
+                # Arredonda cantinhos
+                if (py == 13 or py == 17) and px in (ex_base, ex_base + 4):
+                    continue
+                if mode == "fire":
+                    # Olhos arregalados amarelos brilhantes de louco!
+                    set_px(buf, w, h, px, py, 255, 242, 112, 255)
+                else:
+                    # Íris escura brilhante igual à foto
+                    set_px(buf, w, h, px, py, 26, 18, 14, 255)
+        if mode == "fire":
+            # Pupila bem pequena/louca e assimétrica
+            px_p = ex_base + 2
+            for py in (14, 15, 16):
+                set_px(buf, w, h, px_p, py, 22, 12, 10, 255)
+            set_px(buf, w, h, ex_base + 1, 14, 255, 255, 255, 255)
+        else:
+            # Pupila/íris deslocando pro lado + reflexo branco fofo
+            p_x = ex_base + 2 + eye_shift
+            set_px(buf, w, h, p_x, 14, 10, 8, 8, 255)
+            set_px(buf, w, h, p_x, 15, 10, 8, 8, 255)
+            # Pequeno brilho branco no olho (dá vida ao olhar)
+            set_px(buf, w, h, ex_base + 1 + eye_shift, 14, 240, 240, 236, 255)
+            # Delineado sutil das bordas
+            set_px(buf, w, h, ex_base + 4, 14, 52, 42, 34, 255)
+            set_px(buf, w, h, ex_base, 14, 52, 42, 34, 255)
+
+    # 5. Narizinho rosa triangular (icônico da foto!)
+    for px in range(11, 17):
+        set_px(buf, w, h, px, 18, 198, 48, 82, 255)
+    for px in range(12, 16):
+        set_px(buf, w, h, px, 19, 220, 62, 98, 255)
+    for px in range(13, 15):
+        set_px(buf, w, h, px, 20, 142, 22, 48, 255)
+    set_px(buf, w, h, 12, 18, 248, 150, 175, 255)  # brilho fofo no nariz
+
+    # Pontinhos dos bigodes
+    for wx, wy in [(8, 20), (10, 21), (8, 22), (17, 21), (19, 20), (19, 22)]:
+        set_px(buf, w, h, wx, wy, 56, 44, 38, 255)
+
+    # 6. Boca: neutra fofa/séria OU SORRISO MANÍACO com dentes e presas ao atirar!
+    if mode == "fire":
+        # Sorriso largo e insano indo de bochecha a bochecha
+        for x in range(7, 21):
+            curve = 0 if 9 <= x <= 18 else -1
+            set_px(buf, w, h, x, 22 + curve, 120, 16, 20, 255)
+            set_px(buf, w, h, x, 23 + curve, 250, 248, 244, 255)  # dentes superiores
+            if 8 <= x <= 19:
+                set_px(buf, w, h, x, 24 + curve, 168, 24, 30, 255)  # interior da boca vermelha
+                set_px(buf, w, h, x, 25 + curve, 244, 240, 234, 255)  # dentes inferiores
+                set_px(buf, w, h, x, 26 + curve, 96, 14, 18, 255)
+        # Presas afiadas nas pontas do sorriso maníaco!
+        set_px(buf, w, h, 9, 24, 255, 255, 255, 255)
+        set_px(buf, w, h, 18, 24, 255, 255, 255, 255)
+        # Linhas entre os dentes
+        for x in (11, 13, 15, 17):
+            set_px(buf, w, h, x, 23, 110, 96, 92, 255)
+    else:
+        # Expressão séria/fofa clássica do gato da foto
+        set_px(buf, w, h, 13, 21, 56, 38, 32, 255)
+        set_px(buf, w, h, 14, 21, 56, 38, 32, 255)
+        for x in range(10, 18):
+            set_px(buf, w, h, x, 22, 62, 42, 36, 255)
+        set_px(buf, w, h, 9, 21, 88, 62, 54, 255)
+        set_px(buf, w, h, 18, 21, 88, 62, 54, 255)
 
     return encode_png_rgba(w, h, buf)
 
@@ -384,73 +543,52 @@ FONT_5X7: Dict[str, List[str]] = {
     "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
     "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
     "%": ["11001", "11010", "00100", "00100", "01011", "10011", "00000"],
-    "/": ["00001", "00010", "00100", "00100", "01000", "10000", "00000"],
     "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "B": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
     "C": ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
     "D": ["11100", "10010", "10001", "10001", "10001", "10010", "11100"],
     "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    "G": ["01110", "10001", "10000", "10111", "10001", "10001", "01110"],
     "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "I": ["01110", "00100", "00100", "00100", "00100", "00100", "01110"],
     "J": ["00111", "00010", "00010", "00010", "10010", "10010", "01100"],
     "K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
     "L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
     "M": ["10001", "11011", "10101", "10001", "10001", "10001", "10001"],
-    "N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
     "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
     "P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
     "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
     "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
     "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-    "U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
     "V": ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
     "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
     "#": ["01010", "11111", "01010", "01010", "11111", "01010", "00000"],
-    ".": ["00000", "00000", "00000", "00000", "00000", "01100", "01100"],
     " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
 }
 
 
-def draw_text(
-    buf: bytearray,
-    w: int,
-    h: int,
-    text: str,
-    x: int,
-    y: int,
-    scale: int,
-    color_top: Tuple[int, int, int],
-    color_bot: Tuple[int, int, int],
-    shadow: Tuple[int, int, int] = (20, 12, 12),
-) -> None:
+def draw_text(buf, w, h, text, x, y, scale, c_top, c_bot, shadow=(20, 12, 12)) -> None:
     cx = x
     for ch in text.upper():
         glyph = FONT_5X7.get(ch, FONT_5X7[" "])
         for ry, row in enumerate(glyph):
-            t = ry / 6.0
-            cr = int(color_top[0] * (1 - t) + color_bot[0] * t)
-            cg = int(color_top[1] * (1 - t) + color_bot[1] * t)
-            cb = int(color_top[2] * (1 - t) + color_bot[2] * t)
             for rx, bit in enumerate(row):
                 if bit == "1":
-                    # Sombra preta 1px deslocada para baixo/direita
                     for sy in range(scale):
                         for sx in range(scale):
-                            set_px(buf, w, h, cx + rx * scale + sx + 1, y + ry * scale + sy + 1, shadow[0], shadow[1], shadow[2], 255)
+                            set_px(buf, w, h, cx + rx * scale + sx + 1, y + ry * scale + sy + 1, *shadow)
         for ry, row in enumerate(glyph):
             t = ry / 6.0
-            cr = int(color_top[0] * (1 - t) + color_bot[0] * t)
-            cg = int(color_top[1] * (1 - t) + color_bot[1] * t)
-            cb = int(color_top[2] * (1 - t) + color_bot[2] * t)
+            cr = int(c_top[0] * (1 - t) + c_bot[0] * t)
+            cg = int(c_top[1] * (1 - t) + c_bot[1] * t)
+            cb = int(c_top[2] * (1 - t) + c_bot[2] * t)
             for rx, bit in enumerate(row):
                 if bit == "1":
                     for sy in range(scale):
                         for sx in range(scale):
-                            set_px(buf, w, h, cx + rx * scale + sx, y + ry * scale + sy, cr, cg, cb, 255)
+                            set_px(buf, w, h, cx + rx * scale + sx, y + ry * scale + sy, cr, cg, cb)
         cx += 6 * scale
 
 
-def bevel_box(buf: bytearray, w: int, h: int, x0: int, y0: int, x1: int, y1: int, inset: bool = False) -> None:
+def bevel_box(buf, w, h, x0, y0, x1, y1, inset=False) -> None:
     tl = (36, 36, 38) if inset else (170, 170, 172)
     br = (165, 165, 168) if inset else (42, 42, 44)
     for x in range(x0, x1 + 1):
@@ -464,37 +602,31 @@ def bevel_box(buf: bytearray, w: int, h: int, x0: int, y0: int, x1: int, y1: int
 def render_hud_base(top4: List[Tuple[str, float]]) -> str:
     w, h = 320, 44
     buf = bytearray(w * h * 4)
-
-    # Pedra cinza mosqueada estilo STBAR 1993
     for y in range(h):
         for x in range(w):
             n = (hash2(x, y, 701) - 128) * 0.24
             grain = (hash2(x // 2, y // 2, 709) - 128) * 0.14
             base = 122 + n + grain
-            set_px(buf, w, h, x, y, int(base), int(base - 1), int(base - 3), 255)
+            set_px(buf, w, h, x, y, base, base - 1, base - 3, 255)
 
-    # Painéis chanfrados idênticos ao layout clássico
-    panels = [(0, 49), (50, 108), (109, 146), (147, 178), (179, 236), (237, 252), (253, 319)]
+    panels = [(0, 49), (50, 108), (109, 145), (146, 179), (180, 236), (237, 252), (253, 319)]
     for px0, px1 in panels:
         bevel_box(buf, w, h, px0, 0, px1, h - 1, inset=False)
 
-    # Fundo escuro do mugshot (147..178)
+    # Poço escuro para o gato (148..177)
     for y in range(4, h - 4):
-        for x in range(149, 177):
-            set_px(buf, w, h, x, y, 42, 42, 44, 255)
-    bevel_box(buf, w, h, 149, 4, 177, h - 4, inset=True)
+        for x in range(148, 177):
+            set_px(buf, w, h, x, y, 36, 36, 38, 255)
+    bevel_box(buf, w, h, 148, 4, 177, h - 4, inset=True)
 
-    # Textos inferiores brancos/cinza chanfrados
     draw_text(buf, w, h, "AMMO", 12, 33, 1, (226, 226, 228), (156, 156, 160))
     draw_text(buf, w, h, "HEALTH", 61, 33, 1, (226, 226, 228), (156, 156, 160))
-    draw_text(buf, w, h, "ARMS", 116, 33, 1, (226, 226, 228), (156, 156, 160))
+    draw_text(buf, w, h, "ARMS", 115, 33, 1, (226, 226, 228), (156, 156, 160))
     draw_text(buf, w, h, "ARMOR", 193, 33, 1, (226, 226, 228), (156, 156, 160))
 
-    # HEALTH e ARMOR 100% em vermelho 3D clássico
     draw_text(buf, w, h, "100%", 55, 8, 2, (255, 66, 52), (145, 10, 10))
     draw_text(buf, w, h, "100%", 183, 8, 2, (255, 66, 52), (145, 10, 10))
 
-    # Mini keycards (azul, amarela, vermelha) entre ARMOR e lista direita
     key_colors = [((56, 130, 246), (22, 68, 170)), ((250, 204, 21), (180, 120, 10)), ((239, 68, 68), (153, 27, 27))]
     for ki, (c1, c2) in enumerate(key_colors):
         ky = 7 + ki * 12
@@ -503,7 +635,6 @@ def render_hud_base(top4: List[Tuple[str, float]]) -> str:
             for x in range(241, 249):
                 set_px(buf, w, h, x, y, *(c1 if y < ky + 4 else c2))
 
-    # Lista direita estilo BULL/SHEL/RCKT/CELL com as TOP 4 linguagens reais!
     for ri, (lang, pct) in enumerate(top4[:4]):
         code = SHORT_CODES.get(lang, lang[:4]).ljust(4)[:4]
         val = f"{int(round(pct)):>2}%"
@@ -511,11 +642,10 @@ def render_hud_base(top4: List[Tuple[str, float]]) -> str:
         draw_text(buf, w, h, code, 256, ry, 1, (220, 220, 222), (156, 156, 160))
         draw_text(buf, w, h, val, 294, ry, 1, (255, 224, 96), (210, 148, 20))
 
-    # Caixinhas ARMS 2x3 (números 1..6 em amarelo/cinza)
     for idx in range(6):
         col = idx % 3
         row = idx // 3
-        ax = 112 + col * 11
+        ax = 111 + col * 11
         ay = 6 + row * 12
         bevel_box(buf, w, h, ax, ay, ax + 9, ay + 9, inset=True)
         draw_text(buf, w, h, str(idx + 1), ax + 2, ay + 2, 1, (160, 160, 164), (108, 108, 112))
@@ -528,79 +658,6 @@ def render_red_number_png(num_str: str) -> str:
     buf = bytearray(w * h * 4)
     x_off = max(0, (w - len(num_str) * 12) // 2)
     draw_text(buf, w, h, num_str, x_off, 2, 2, (255, 72, 54), (140, 8, 8))
-    return encode_png_rgba(w, h, buf)
-
-
-def render_hero_face(mode: str) -> str:
-    """Rosto original em pixel-art 26x32 sombreado estilo 1993 (idle, left, right, fire)."""
-    w, h = 26, 32
-    buf = bytearray(w * h * 4)
-
-    for y in range(h):
-        for x in range(w):
-            # Fundo escuro do mugshot
-            n = (hash2(x, y, 801) - 128) * 0.1
-            set_px(buf, w, h, x, y, int(40 + n), int(40 + n), int(42 + n), 255)
-
-            # Cabeça / maxilar sombreado
-            dx = abs(x - 12.5)
-            in_head = (4 <= y <= 27 and dx <= 7.5) or (27 < y <= 29 and dx <= 5.5)
-            if in_head:
-                # Shading 3D clássico da esquerda/direita para o centro
-                sh = 1.0 - (dx / 11.0) * 0.38
-                if y < 9:
-                    # Cabelo castanho texturizado
-                    hn = (hash2(x, y, 811) - 128) * 0.25
-                    set_px(buf, w, h, x, y, int((112 + hn) * sh), int((76 + hn) * sh), int((46 + hn) * sh), 255)
-                elif y == 9 and dx > 5:
-                    set_px(buf, w, h, x, y, int(92 * sh), int(62 * sh), int(38 * sh), 255)
-                else:
-                    sn = (hash2(x, y, 821) - 128) * 0.08
-                    r = int((218 + sn) * sh)
-                    g = int((166 + sn) * sh)
-                    b = int((122 + sn) * sh)
-                    # Nariz sombreado no centro
-                    if 16 <= y <= 21 and 11 <= x <= 14:
-                        r, g, b = r - 18, g - 20, b - 18
-                    if y == 21 and 11 <= x <= 14:
-                        r, g, b = r - 28, g - 28, b - 24
-                    set_px(buf, w, h, x, y, r, g, b, 255)
-
-            # Gola verde-cinza na base
-            if y >= 29 and dx <= 9.5:
-                set_px(buf, w, h, x, y, 68, 76, 62, 255)
-
-    # Sobrancelhas franzidas (atitude clássica)
-    for x in range(7, 11):
-        set_px(buf, w, h, x, 13 if x < 10 else 14, 72, 48, 30, 255)
-    for x in range(15, 19):
-        set_px(buf, w, h, x, 13 if x > 15 else 14, 72, 48, 30, 255)
-
-    # Olhos (esquerdo, direito, centro ou brilhando no disparo)
-    eye_shift = -1 if mode == "left" else (1 if mode == "right" else 0)
-    for ex in (8, 15):
-        for py in (15, 16):
-            for px in range(ex, ex + 3):
-                set_px(buf, w, h, px, py, 232, 230, 224, 255)
-        pupil_col = (255, 220, 48) if mode == "fire" else (28, 32, 40)
-        set_px(buf, w, h, ex + 1 + eye_shift, 15, *pupil_col)
-        set_px(buf, w, h, ex + 1 + eye_shift, 16, *pupil_col)
-
-    # Boca (séria ou dentes cerrados no disparo)
-    if mode == "fire":
-        for x in range(8, 18):
-            set_px(buf, w, h, x, 23, 120, 24, 24, 255)
-            set_px(buf, w, h, x, 24, 242, 240, 234, 255)
-            set_px(buf, w, h, x, 25, 242, 240, 234, 255)
-            set_px(buf, w, h, x, 26, 120, 24, 24, 255)
-        for x in (10, 12, 14, 16):
-            set_px(buf, w, h, x, 24, 140, 132, 124, 255)
-    else:
-        for x in range(9, 17):
-            set_px(buf, w, h, x, 24, 112, 58, 44, 255)
-        for x in range(10, 16):
-            set_px(buf, w, h, x, 25, 172, 118, 92, 255)
-
     return encode_png_rgba(w, h, buf)
 
 
@@ -654,18 +711,38 @@ def target_logo_svg(lang: str, color: str) -> str:
 
 
 def build_doom_svg(items: List[Tuple[str, float]]) -> str:
-    # Escala 2.625x de 320x196 -> 840x514? Não, mantemos altura enxuta pro README: 840x360
-    # Viewport pixel-art 320x152 + HUD 320x44 = 320x196, exibido como 840x515?
-    # Melhor: crop/largura proporcional 640x392 centralizado ou viewBox 320x196 com width=800!
-    # Vamos usar viewBox="0 0 320 196" em width="760" height="465" -> proporção 100% FIEL ao 320x200!
-    bg_uri = render_corridor_bg()
+    # 8 frames do corredor avançando continuamente ao longo de Z (período = 3.0)
+    num_walk = 8
+    walk_period = 0.80  # segundos para percorrer 1 segmento de corredor
+    walk_images: List[str] = []
+    walk_css: List[str] = []
+    w_step = 100.0 / num_walk
+
+    for fi in range(num_walk):
+        cam_z = (fi / num_walk) * 3.0
+        bob_y = math.sin((fi / num_walk) * math.pi * 2.0) * 1.4
+        uri = render_corridor_frame(cam_z, bob_y)
+        ws = fi * w_step
+        we = (fi + 1) * w_step
+        walk_images.append(
+            f'<image class="walk-{fi}" href="{uri}" x="0" y="0" width="320" height="152" preserveAspectRatio="none"/>'
+        )
+        walk_css.append(f"""
+        @keyframes walk-{fi} {{
+          0%, {max(0.0, ws - 0.01):.2f}% {{ opacity: 0; }}
+          {ws:.2f}%, {we:.2f}% {{ opacity: 1; }}
+          {we + 0.01:.2f}%, 100% {{ opacity: 0; }}
+        }}
+        .walk-{fi} {{ animation: walk-{fi} {walk_period:.2f}s step-end infinite; }}
+        """)
+
     gun_idle_uri = render_gun(False)
     gun_fire_uri = render_gun(True)
     hud_uri = render_hud_base(items[:4])
-    face_idle_uri = render_hero_face("idle")
-    face_left_uri = render_hero_face("left")
-    face_right_uri = render_hero_face("right")
-    face_fire_uri = render_hero_face("fire")
+    cat_idle_uri = render_cat_helmet("idle")
+    cat_left_uri = render_cat_helmet("left")
+    cat_right_uri = render_cat_helmet("right")
+    cat_fire_uri = render_cat_helmet("fire")
 
     n = max(1, len(items))
     slot = 2.0
@@ -696,27 +773,20 @@ def build_doom_svg(items: List[Tuple[str, float]]) -> str:
           {s + step_pct * 0.56:.2f}% {{ opacity: 0; transform: translate({160 + off_x * 0.12:.1f}px, 76px) scale(0.18); filter: brightness(1); }}
           {e:.2f}%, 100% {{ opacity: 0; transform: translate(160px, 68px) scale(0.2); }}
         }}
-        .tgt-{i} {{
-          animation: tgt-{i} {total:.1f}s linear infinite;
-          transform-box: view-box;
-        }}
+        .tgt-{i} {{ animation: tgt-{i} {total:.1f}s linear infinite; transform-box: view-box; }}
         @keyframes boom-{i} {{
           0%, {hit - 0.01:.2f}% {{ opacity: 0; transform: translate(160px, 66px) scale(0.35); }}
           {hit:.2f}% {{ opacity: 1; transform: translate(160px, 66px) scale(0.95); }}
           {s + step_pct * 0.59:.2f}% {{ opacity: 0.9; transform: translate(160px, 64px) scale(1.45); }}
           {gone:.2f}%, 100% {{ opacity: 0; transform: translate(160px, 60px) scale(1.8); }}
         }}
-        .boom-{i} {{
-          animation: boom-{i} {total:.1f}s linear infinite;
-        }}
+        .boom-{i} {{ animation: boom-{i} {total:.1f}s linear infinite; }}
         @keyframes hud-vis-{i} {{
           0%, {max(0.0, s - 0.01):.2f}% {{ opacity: 0; }}
           {s + 0.01:.2f}%, {e - 0.01:.2f}% {{ opacity: 1; }}
           {e:.2f}%, 100% {{ opacity: 0; }}
         }}
-        .hud-vis-{i} {{
-          animation: hud-vis-{i} {total:.1f}s step-end infinite;
-        }}
+        .hud-vis-{i} {{ animation: hud-vis-{i} {total:.1f}s step-end infinite; }}
         """)
 
         logo = target_logo_svg(lang, color)
@@ -744,16 +814,14 @@ def build_doom_svg(items: List[Tuple[str, float]]) -> str:
         </g>
         ''')
 
-        # AMMO vermelho pixelado (94 -> 89, estilo imagem 1/3!)
         ammo_uri = render_red_number_png(str(94 - i))
         ammo_svg.append(
-            f'<image class="hud-vis-{i}" href="{ammo_uri}" x="3" y="158" width="44" height="18" style="image-rendering:pixelated"/>'
+            f'<image class="hud-vis-{i}" href="{ammo_uri}" x="3" y="158" width="44" height="18"/>'
         )
 
-        # Highlight amarelo no slot ARMS ativo (1..6)
         col = i % 3
         row = i // 3
-        ax = 112 + col * 11
+        ax = 111 + col * 11
         ay = 158 + row * 12
         arms_active_svg.append(
             f'<g class="hud-vis-{i}">'
@@ -766,17 +834,16 @@ def build_doom_svg(items: List[Tuple[str, float]]) -> str:
       image {{ image-rendering: pixelated; image-rendering: crisp-edges; }}
       @keyframes gun-bob {{
         0%   {{ transform: translate(0px, 0px); }}
-        20%  {{ transform: translate(-3px, 3px); }}
+        18%  {{ transform: translate(-4px, 4px); }}
+        36%  {{ transform: translate(4px, 3px); }}
         42%  {{ transform: translate(0px, 0px); }}
-        46%  {{ transform: translate(0px, 10px); }}
+        46%  {{ transform: translate(0px, 11px); }}
         55%  {{ transform: translate(0px, 4px); }}
-        72%  {{ transform: translate(2px, 1px); }}
-        86%  {{ transform: translate(-2px, 3px); }}
+        72%  {{ transform: translate(-3px, 4px); }}
+        88%  {{ transform: translate(3px, 3px); }}
         100% {{ transform: translate(0px, 0px); }}
       }}
-      .gun-wrap {{
-        animation: gun-bob {slot:.1f}s ease-in-out infinite;
-      }}
+      .gun-wrap {{ animation: gun-bob {slot:.1f}s ease-in-out infinite; }}
       @keyframes show-fire {{
         0%, 44% {{ opacity: 0; }}
         46%, 54% {{ opacity: 1; }}
@@ -791,32 +858,33 @@ def build_doom_svg(items: List[Tuple[str, float]]) -> str:
       .gun-idle {{ animation: show-idle {slot:.1f}s step-end infinite; }}
       @keyframes flash-bg {{
         0%, 44% {{ opacity: 0; }}
-        46% {{ opacity: 0.20; }}
+        46% {{ opacity: 0.18; }}
         54%, 100% {{ opacity: 0; }}
       }}
       .flash-bg {{ animation: flash-bg {slot:.1f}s linear infinite; }}
-      @keyframes face-left {{
-        0%, 16% {{ opacity: 1; }}
-        17%, 100% {{ opacity: 0; }}
+      @keyframes cat-left {{
+        0%, 18% {{ opacity: 1; }}
+        19%, 100% {{ opacity: 0; }}
       }}
-      @keyframes face-right {{
-        0%, 72% {{ opacity: 0; }}
-        73%, 88% {{ opacity: 1; }}
+      @keyframes cat-right {{
+        0%, 70% {{ opacity: 0; }}
+        71%, 88% {{ opacity: 1; }}
         89%, 100% {{ opacity: 0; }}
       }}
-      @keyframes face-fire-st {{
+      @keyframes cat-fire-st {{
         0%, 44% {{ opacity: 0; }}
-        46%, 64% {{ opacity: 1; }}
-        65%, 100% {{ opacity: 0; }}
+        46%, 68% {{ opacity: 1; }}
+        69%, 100% {{ opacity: 0; }}
       }}
-      .face-left {{ animation: face-left {slot * 2:.1f}s step-end infinite; }}
-      .face-right {{ animation: face-right {slot * 2:.1f}s step-end infinite; }}
-      .face-fire {{ animation: face-fire-st {slot:.1f}s step-end infinite; }}
+      .cat-left {{ animation: cat-left {slot * 2:.1f}s step-end infinite; }}
+      .cat-right {{ animation: cat-right {slot * 2:.1f}s step-end infinite; }}
+      .cat-fire {{ animation: cat-fire-st {slot:.1f}s step-end infinite; }}
     """
 
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="760" height="466" viewBox="0 0 320 196" role="img" aria-label="Animação estilo Doom 1993 atirando nas linguagens de programação de Eduardo Moraes Trevisan">
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="760" height="466" viewBox="0 0 320 196" role="img" aria-label="Animação estilo Doom 1993 com gato de capacete andando pelo corredor e atirando nas linguagens de programação">
   <style>
     {common_css}
+    {''.join(walk_css)}
     {''.join(css_parts)}
   </style>
   <defs>
@@ -830,8 +898,8 @@ def build_doom_svg(items: List[Tuple[str, float]]) -> str:
 
   <g clip-path="url(#cardClip)">
     <g clip-path="url(#vpClip)">
-      <!-- Corredor 320x152 texturizado em perspectiva -->
-      <image href="{bg_uri}" x="0" y="0" width="320" height="152"/>
+      <!-- Corredor infinito avançando em 8 quadros com head-bob -->
+      {''.join(walk_images)}
 
       <!-- Alvos e explosões -->
       {''.join(targets_svg)}
@@ -839,7 +907,7 @@ def build_doom_svg(items: List[Tuple[str, float]]) -> str:
       <!-- Flash quente do disparo -->
       <rect class="flash-bg" x="0" y="0" width="320" height="152" fill="#FDE047"/>
 
-      <!-- Arma pixel-art central (idle e firing) -->
+      <!-- Arma pixel-art central -->
       <g class="gun-wrap">
         <image class="gun-idle" href="{gun_idle_uri}" x="104" y="76" width="112" height="78"/>
         <image class="gun-fire" href="{gun_fire_uri}" x="104" y="76" width="112" height="78"/>
@@ -851,11 +919,11 @@ def build_doom_svg(items: List[Tuple[str, float]]) -> str:
     {''.join(ammo_svg)}
     {''.join(arms_active_svg)}
 
-    <!-- Rosto pixel-art reativo no centro do HUD -->
-    <image href="{face_idle_uri}" x="150" y="157" width="26" height="32"/>
-    <image class="face-left" href="{face_left_uri}" x="150" y="157" width="26" height="32"/>
-    <image class="face-right" href="{face_right_uri}" x="150" y="157" width="26" height="32"/>
-    <image class="face-fire" href="{face_fire_uri}" x="150" y="157" width="26" height="32"/>
+    <!-- Gato de capacete militar em pixel-art olhando pros lados e com sorriso maníaco ao atirar -->
+    <image href="{cat_idle_uri}" x="149" y="157" width="27" height="32"/>
+    <image class="cat-left" href="{cat_left_uri}" x="149" y="157" width="27" height="32"/>
+    <image class="cat-right" href="{cat_right_uri}" x="149" y="157" width="27" height="32"/>
+    <image class="cat-fire" href="{cat_fire_uri}" x="149" y="157" width="27" height="32"/>
   </g>
   <rect x="0.5" y="0.5" width="319" height="195" rx="4" fill="none" stroke="#30363D" stroke-width="1"/>
 </svg>
