@@ -1,23 +1,10 @@
 #!/usr/bin/env python3
 """
-LANG-DOOM v2 — Raycaster 2D real estilo Doom E1M1 (1993) em SVG puro (zero JS).
+LANG-DOOM v3 — Raycaster 2D real com inimigos em espaço 3D (Z-buffer),
+escopeta pump-action estilo Doom (1993), gato de capacete pixelado da foto
+real (com sorriso maníaco ao atirar) e RNG diário.
 
-Recursos:
-- Raycaster DDA 2D percorrendo 4 salas inspiradas no E1M1 (Hangar com janelão e
-  montanhas/céu, Sala de Computadores, Passarela sobre piscina radioativa verde
-  *nukage* e Corredor Blindado/Saída), com curvas reais, head-bob e escurecimento
-  por distância.
-- Escopeta clássica pump-action detalhada em pixel-art com 4 quadros (idle,
-  disparo com flash flamejante, tilt de pump e ejeção de cartucho) + arco em U
-  (figure-8) característico ao caminhar.
-- Gato de capacete militar em pixel-art olhando pros lados e com sorriso maníaco
-  de orelha a orelha ao atirar.
-- RNG diário real (seed por data UTC YYYY-MM-DD, ou --seed customizado): embaralha
-  a ordem das salas, o trajeto/direção, a ordem dos alvos e os lados de spawn.
-- Alvos com os logos reais das 6 principais linguagens (via assets/.languages.sig)
-  e barra HUD STBAR com as 4 maiores linguagens reais no canto direito.
-
-100% procedural em Python 3 stdlib (zero pip install, zero assets protegidos).
+100% procedural em Python 3 stdlib (zero pip install no CI, zero JS no SVG).
 """
 
 from __future__ import annotations
@@ -32,7 +19,11 @@ import struct
 import sys
 import zlib
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
+
+# Importa retratos pixel-art 32x38 pré-gerados localmente (sem depender de PIL no CI)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cat_sprites import CAT_FIRE, CAT_IDLE, CAT_LEFT, CAT_RIGHT
 
 EXCLUDED_LANGUAGES = {
     "PowerShell",
@@ -82,7 +73,7 @@ SHORT_CODES: Dict[str, str] = {
 
 
 # ---------------------------------------------------------------------------
-# Encoders PNG puros (RGB 8-bit compacto / RGBA 8-bit para sprites)
+# Encoders PNG puros (RGB / RGBA)
 # ---------------------------------------------------------------------------
 def _png_chunk(ctype: bytes, data: bytes) -> bytes:
     crc = zlib.crc32(ctype + data) & 0xFFFFFFFF
@@ -130,22 +121,107 @@ def clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
     return lo if v < lo else (hi if v > hi else v)
 
 
+def hex_rgb(hx: str) -> Tuple[int, int, int]:
+    hx = hx.lstrip("#")
+    return int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
+
+
 # ---------------------------------------------------------------------------
-# Texturas 16x16 / 24x24 pré-computadas para o Raycaster DDA (super rápido!)
+# Sprites pixel-art 16x16 das linguagens (renderizados NO espaço 3D com Z-buffer!)
+# ---------------------------------------------------------------------------
+MINI_GLYPHS: Dict[str, List[str]] = {
+    "C": ["0111", "1000", "1000", "1000", "0111"],
+    "#": ["0101", "1111", "0101", "1111", "0101"],
+    "T": ["1111", "0100", "0100", "0100", "0100"],
+    "S": ["0111", "1000", "0110", "0001", "1110"],
+    "J": ["0011", "0001", "0001", "1001", "0110"],
+    "H": ["1001", "1001", "1111", "1001", "1001"],
+    "P": ["1110", "1001", "1110", "1000", "1000"],
+    "D": ["1110", "1001", "1001", "1001", "1110"],
+}
+
+
+def make_lang_sprite(lang: str) -> List[List[Optional[Tuple[int, int, int]]]]:
+    """Retorna matriz 16x16 RGBA (None = transparente) representando o inimigo/logo."""
+    S = 16
+    spr: List[List[Optional[Tuple[int, int, int]]]] = [[None] * S for _ in range(S)]
+    bg = hex_rgb(LANGUAGE_COLORS.get(lang, "#EF4444"))
+    border = (min(255, bg[0] + 65), min(255, bg[1] + 65), min(255, bg[2] + 65))
+
+    def fill_rect(x0, y0, x1, y1, col):
+        for y in range(max(0, y0), min(S, y1)):
+            for x in range(max(0, x0), min(S, x1)):
+                spr[y][x] = col
+
+    def draw_glyph(ch, ox, oy, col):
+        g = MINI_GLYPHS.get(ch)
+        if not g:
+            return
+        for ry, row in enumerate(g):
+            for rx, b in enumerate(row):
+                if b == "1" and 0 <= oy + ry < S and 0 <= ox + rx < S:
+                    spr[oy + ry][ox + rx] = col
+
+    # Fundo quadrado pixel-art arredondado com moldura brilhante
+    fill_rect(1, 0, 15, 16, border)
+    fill_rect(0, 1, 16, 15, border)
+    if lang == "Dart":
+        fill_rect(1, 1, 15, 15, (1, 36, 61))
+        for y in range(3, 13):
+            for x in range(3, 13):
+                if (x + y >= 10) and (x - y <= 5) and (y - x <= 5):
+                    spr[y][x] = (64, 196, 255) if (x + y <= 15 and y <= 8) else (1, 117, 194)
+    elif lang == "Java":
+        fill_rect(1, 1, 15, 15, (250, 240, 224))
+        # Xícara laranja
+        fill_rect(4, 8, 11, 13, (231, 111, 0))
+        fill_rect(5, 13, 10, 14, (190, 84, 0))
+        spr[9][11] = spr[10][12] = spr[11][12] = spr[12][11] = (231, 111, 0)
+        # Vapor azul
+        for vx, vy in [(6, 6), (5, 5), (6, 4), (9, 6), (8, 5), (9, 4)]:
+            spr[vy][vx] = (37, 99, 235)
+    elif lang == "C#":
+        fill_rect(1, 1, 15, 15, (104, 33, 122))
+        draw_glyph("C", 3, 5, (255, 255, 255))
+        draw_glyph("#", 9, 5, (240, 220, 255))
+    elif lang == "Python":
+        fill_rect(1, 1, 15, 15, (18, 24, 38))
+        # Cobra azul em cima
+        fill_rect(5, 2, 11, 6, (55, 118, 171))
+        fill_rect(3, 5, 9, 8, (55, 118, 171))
+        spr[3][6] = (255, 255, 255)
+        # Cobra amarela embaixo
+        fill_rect(5, 10, 11, 14, (255, 212, 59))
+        fill_rect(7, 8, 13, 11, (255, 212, 59))
+        spr[12][9] = (18, 24, 38)
+    elif lang == "TypeScript":
+        fill_rect(1, 1, 15, 15, (49, 120, 198))
+        draw_glyph("T", 4, 8, (255, 255, 255))
+        draw_glyph("S", 9, 8, (255, 255, 255))
+    elif lang == "JavaScript":
+        fill_rect(1, 1, 15, 15, (240, 219, 79))
+        draw_glyph("J", 5, 8, (24, 24, 27))
+        draw_glyph("S", 10, 8, (24, 24, 27))
+    elif lang == "HTML":
+        fill_rect(1, 1, 15, 15, (227, 79, 38))
+        draw_glyph("H", 6, 5, (255, 255, 255))
+    elif lang == "CSS":
+        fill_rect(1, 1, 15, 15, (41, 101, 241))
+        draw_glyph("C", 6, 5, (255, 255, 255))
+    else:
+        fill_rect(1, 1, 15, 15, bg)
+        draw_glyph(lang[0].upper(), 6, 5, (255, 255, 255))
+
+    return spr
+
+
+# ---------------------------------------------------------------------------
+# Texturas de parede 32x32
 # ---------------------------------------------------------------------------
 TEX_SIZE = 32
 
 
 def build_textures() -> Dict[int, List[Tuple[int, int, int]]]:
-    """
-    IDs de parede:
-      1: Tijolo cinza-aço (Hangar E1M1)
-      2: Painel de computador com LEDs piscando (Computer Room)
-      3: Pedra/musgo cinza-marrom (Corredor clássico)
-      4: Janelão com céu montanhoso cinza-azulado (Hangar!)
-      5: Parede industrial de saída (metal escuro + faixa amarela/preta)
-      6: Pilar metálico rebiteado
-    """
     tex: Dict[int, List[Tuple[int, int, int]]] = {}
     for tid in (1, 2, 3, 4, 5, 6):
         arr: List[Tuple[int, int, int]] = []
@@ -153,8 +229,7 @@ def build_textures() -> Dict[int, List[Tuple[int, int, int]]]:
             for x in range(TEX_SIZE):
                 n = (hash2(x, y, tid * 31) - 128) * 0.14
                 if tid == 1:
-                    # Hangar cinza-aço + rodapé marrom
-                    seam = (x in (0, 15, 31) or y in (0, 6, 25, 31))
+                    seam = x in (0, 15, 31) or y in (0, 6, 25, 31)
                     if y >= 26:
                         r, g, b = 88 + n, 72 + n, 58 + n
                     elif seam:
@@ -163,7 +238,6 @@ def build_textures() -> Dict[int, List[Tuple[int, int, int]]]:
                         riv = -18 if (x in (2, 13, 17, 29) and y in (8, 23)) else 0
                         r, g, b = 122 + n + riv, 126 + n + riv, 130 + n + riv
                 elif tid == 2:
-                    # Tech-console / computador E1M1
                     if x in (0, 31) or y in (0, 31):
                         r, g, b = 34, 36, 38
                     elif 5 <= y <= 8 and x % 3 != 0 and 3 <= x <= 20:
@@ -177,7 +251,6 @@ def build_textures() -> Dict[int, List[Tuple[int, int, int]]]:
                     else:
                         r, g, b = 62 + n, 64 + n, 68 + n
                 elif tid == 3:
-                    # Tijolo marrom-cinza com musgo/raízes
                     row = y // 8
                     off = 8 if row % 2 else 0
                     bx = (x + off) % 16
@@ -189,13 +262,11 @@ def build_textures() -> Dict[int, List[Tuple[int, int, int]]]:
                     else:
                         r, g, b = 122 + n, 108 + n, 92 + n
                 elif tid == 4:
-                    # Janelão do Hangar com moldura metálica e céu montanhoso!
                     if y < 5 or y > 26 or x < 3 or x > 28 or x in (15, 16):
                         r, g, b = 82 + n, 84 + n, 88 + n
                         if y in (5, 26) or x in (3, 28):
                             r, g, b = 46, 48, 52
                     else:
-                        # Montanha cinza-marrom com céu claro
                         ridge = 15 + int(4 * math.sin(x * 0.42) + 2 * math.cos(x * 0.9))
                         if y < ridge:
                             t = y / max(1, ridge)
@@ -203,7 +274,6 @@ def build_textures() -> Dict[int, List[Tuple[int, int, int]]]:
                         else:
                             r, g, b = 72 + n, 64 + n, 58 + n
                 elif tid == 5:
-                    # Saída / Exit industrial com faixa zebra amarela/preta
                     if 22 <= y <= 27:
                         stripe = ((x + y) // 4) % 2 == 0
                         r, g, b = (224, 180, 32) if stripe else (24, 24, 26)
@@ -214,13 +284,12 @@ def build_textures() -> Dict[int, List[Tuple[int, int, int]]]:
                     else:
                         r, g, b = 74 + n, 72 + n, 76 + n
                 else:
-                    # Pilar metálico com rebites
                     if x in (0, 31) or y in (0, 31):
                         r, g, b = 28, 28, 30
                     elif x in (3, 28) and y % 8 == 3:
                         r, g, b = 165, 165, 170
                     elif 12 <= y <= 18 and 13 <= x <= 18:
-                        r, g, b = 235, 58, 42  # luz de aviso no pilar
+                        r, g, b = 235, 58, 42
                     else:
                         r, g, b = 96 + n, 92 + n, 88 + n
                 arr.append((int(clamp(r / 255.0) * 255), int(clamp(g / 255.0) * 255), int(clamp(b / 255.0) * 255)))
@@ -229,9 +298,8 @@ def build_textures() -> Dict[int, List[Tuple[int, int, int]]]:
 
 
 # ---------------------------------------------------------------------------
-# Mapa 2D conectado (4 salas E1M1: Hangar -> Computadores -> Nukage -> Saída)
+# Mapa 2D conectado (4 salas E1M1)
 # ---------------------------------------------------------------------------
-# 16 x 16 grid
 WORLD_MAP: List[List[int]] = [
     [4, 4, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3],
     [4, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 3],
@@ -248,104 +316,105 @@ WORLD_MAP: List[List[int]] = [
     [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 5, 5, 5, 5],
 ]
 
-# Tipo de piso por região: 0=Hangar carpete/metal, 1=Tech cinza, 2=Nukage verde borbulhando, 3=Saída metal escuro
-def floor_type(wx: float, wy: float) -> int:
-    mx, my = int(wx), int(wy)
-    if mx < 6 and my < 6:
-        return 0  # Hangar
-    if mx < 7 and my >= 6:
-        return 1  # Computer room
-    if 7 <= mx < 12 and 6 <= my < 11:
-        # Passarela central seca, bordas com piscina verde radioativa nukage!
-        if 8.2 <= my <= 9.6 or 8.4 <= mx <= 9.8:
-            return 3
-        return 2  # Nukage!
-    if mx >= 12 and my >= 6:
-        return 3  # Exit
-    return 1
-
-
-# Trajeto em loop fechado conectando todas as 4 salas com curvas reais!
-# Cada nó: (x, y, nome_da_sala)
 BASE_WAYPOINTS: List[Tuple[float, float]] = [
-    (2.5, 2.2),   # Hangar (perto do janelão com céu!)
-    (5.2, 2.8),   # Passagem -> Corredor Norte
-    (8.6, 2.0),   # Corredor tijolo/musgo (contornando pilar)
-    (11.6, 2.8),  # Sala nordeste
-    (10.0, 5.2),  # Entrando na sala Nukage
-    (9.5, 8.2),   # Cruzando a passarela sobre a piscina verde radioativa!
-    (12.2, 8.6),  # Corredor da Saída (faixa zebra)
-    (10.0, 10.2), # Voltando pelo nukage
-    (5.8, 9.6),   # Entrando na Sala de Computadores
-    (3.2, 8.2),   # Olhando os painéis de LED piscando
-    (3.4, 5.2),   # Subindo de volta ao Hangar
+    (2.4, 2.1),   # 0: Hangar
+    (5.2, 2.7),   # 1: Saída Hangar
+    (8.6, 2.0),   # 2: Corredor Norte
+    (11.6, 2.8),  # 3: Canto Nordeste
+    (10.0, 5.2),  # 4: Entrada Nukage
+    (9.5, 8.2),   # 5: Passarela Nukage
+    (12.2, 8.6),  # 6: Saída (Exit)
+    (10.0, 10.2), # 7: Volta Nukage
+    (5.8, 9.6),   # 8: Entrada Computadores
+    (3.2, 8.2),   # 9: Sala de Computadores
+    (3.4, 5.2),   # 10: Subindo pro Hangar
+]
+
+# 6 pontos reais dentro do mapa onde os inimigos aguardam o jogador passar!
+ENEMY_SPAWNS: List[Tuple[float, float]] = [
+    (4.6, 2.2),   # Hangar (próximo ao janelão)
+    (8.5, 2.1),   # Corredor Norte (atrás da quina!)
+    (11.3, 3.6),  # Canto Nordeste
+    (9.5, 7.9),   # No meio da passarela Nukage
+    (12.0, 8.6),  # Guardando a parede Exit
+    (3.4, 8.2),   # Sala de Computadores
 ]
 
 
+def floor_type(wx: float, wy: float) -> int:
+    mx, my = int(wx), int(wy)
+    if mx < 6 and my < 6:
+        return 0
+    if mx < 7 and my >= 6:
+        return 1
+    if 7 <= mx < 12 and 6 <= my < 11:
+        if 8.2 <= my <= 9.6 or 8.4 <= mx <= 9.8:
+            return 3
+        return 2
+    if mx >= 12 and my >= 6:
+        return 3
+    return 1
+
+
 def sample_closed_path(waypoints: List[Tuple[float, float]], num_frames: int) -> List[Tuple[float, float, float]]:
-    """Interpola suavemente posição e ângulo (suavizando esquinas estilo Doom)."""
     m = len(waypoints)
     pts: List[Tuple[float, float]] = []
     for i in range(num_frames):
         u = (i / num_frames) * m
         seg = int(u) % m
         t = u - int(u)
-        # Catmull-Rom simples para curvas orgânicas e fluidas
-        p0 = waypoints[(seg - 1) % m]
-        p1 = waypoints[seg]
-        p2 = waypoints[(seg + 1) % m]
-        p3 = waypoints[(seg + 2) % m]
+        p0, p1, p2, p3 = waypoints[(seg - 1) % m], waypoints[seg], waypoints[(seg + 1) % m], waypoints[(seg + 2) % m]
         t2, t3 = t * t, t * t * t
         x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
         y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
-        # Mantém fora das paredes caso spline encoste
         mx, my = int(x), int(y)
         if not (0 <= my < len(WORLD_MAP) and 0 <= mx < len(WORLD_MAP[0]) and WORLD_MAP[my][mx] == 0):
             x = p1[0] * (1 - t) + p2[0] * t
             y = p1[1] * (1 - t) + p2[1] * t
         pts.append((x, y))
 
-    # Calcula ângulo olhando alguns frames à frente (suave como player virando no mouse/teclado)
     out: List[Tuple[float, float, float]] = []
     look = 3
     for i in range(num_frames):
         x0, y0 = pts[i]
         x1, y1 = pts[(i + look) % num_frames]
-        ang = math.atan2(y1 - y0, x1 - x0)
-        out.append((x0, y0, ang))
+        out.append((x0, y0, math.atan2(y1 - y0, x1 - x0)))
     return out
 
 
 # ---------------------------------------------------------------------------
-# Renderizador Raycaster DDA (160x76 -> escalado crisp pixel-art para 320x152)
+# Renderizador 3D DDA + Z-Buffer + Billboards reais das linguagens!
 # ---------------------------------------------------------------------------
-def render_raycast_frame(
+def render_world_frame(
     px: float,
     py: float,
     angle: float,
     frame_idx: int,
     bob_y: float,
     textures: Dict[int, List[Tuple[int, int, int]]],
+    enemies: List[dict],
+    flash_active: bool,
 ) -> str:
     w, h = 160, 76
     buf = bytearray(w * h * 3)
+    zbuffer = [999.0] * w
     dir_x = math.cos(angle)
     dir_y = math.sin(angle)
-    # FOV clássico ~66°
     plane_x = -dir_y * 0.66
     plane_y = dir_x * 0.66
     horizon = int(h / 2 + bob_y)
     map_h = len(WORLD_MAP)
     map_w = len(WORLD_MAP[0])
+    flash_boost = 0.22 if flash_active else 0.0
 
-    # 1. Piso e teto texturizados em perspectiva (floorcasting clássico!)
+    # 1. Floorcasting / Ceilingcasting
     for y in range(h):
         is_floor = y >= horizon
         p = (y - horizon) if is_floor else (horizon - y)
         if p == 0:
             p = 1
         row_dist = (0.5 * h) / p
-        shade = clamp(1.18 - (row_dist / 7.5), 0.14, 1.0)
+        shade = clamp(1.18 - (row_dist / 7.5) + flash_boost, 0.14, 1.15)
         step_x = row_dist * (2 * plane_x) / w
         step_y = row_dist * (2 * plane_y) / w
         fx = px + row_dist * (dir_x - plane_x)
@@ -358,48 +427,43 @@ def render_raycast_frame(
                 ty = int(fy * 16) % 16
                 n = (hash2(tx, ty, 21) - 128) * 0.12
                 if ft == 2:
-                    # Piscina radioativa verde borbulhante (nukage!)
                     pulse = int(18 * math.sin((fx + fy) * 3.0 + frame_idx * 0.45))
-                    r = 36 + n + pulse * 0.4
-                    g = 178 + n + pulse
-                    b = 42 + n * 0.5
-                    s = clamp(shade + 0.25, 0.28, 1.1)
+                    r, g, b = 36 + n + pulse * 0.4, 178 + n + pulse, 42 + n * 0.5
+                    s = clamp(shade + 0.25, 0.28, 1.15)
                 elif ft == 0:
-                    # Hangar: placa cinza + detalhe marrom
                     edge = -24 if (tx == 0 or ty == 0) else 0
                     r, g, b = 104 + n + edge, 94 + n + edge, 82 + n + edge
                     s = shade
                 elif ft == 1:
-                    # Sala de Computadores: grade hexagonal cinza-azulada
                     edge = -26 if (tx % 8 == 0 or ty % 8 == 0) else 0
                     r, g, b = 88 + n + edge, 92 + n + edge, 98 + n + edge
                     s = shade
                 else:
-                    # Passarela/Saída: metal/pedra escura com rebites
                     edge = -28 if (tx in (0, 15) or ty in (0, 15)) else 0
                     r, g, b = 94 + n + edge, 92 + n + edge, 90 + n + edge
                     s = shade
             else:
-                # Teto com luminárias quadradas a cada 2 tiles
                 tx = int(fx * 16) % 16
                 ty = int(fy * 16) % 16
                 if 5 <= tx <= 10 and 5 <= ty <= 10 and (int(fx) + int(fy)) % 2 == 0:
                     r, g, b = 232, 228, 198
-                    s = clamp(shade + 0.35, 0.35, 1.05)
+                    s = clamp(shade + 0.35, 0.35, 1.10)
                 else:
                     n = (hash2(tx, ty, 33) - 128) * 0.14
                     edge = -18 if (tx == 0 or ty == 0) else 0
                     r, g, b = 68 + n + edge, 66 + n + edge, 62 + n + edge
                     s = shade
-            # Quantização em múltiplos de 8 reduz MUITO o peso do PNG mantendo o visual DOS 1993!
             bi = row_off + x * 3
-            buf[bi] = (max(0, min(255, int(r * s))) // 8) * 8
-            buf[bi + 1] = (max(0, min(255, int(g * s))) // 8) * 8
-            buf[bi + 2] = (max(0, min(255, int(b * s))) // 8) * 8
+            rr, gg, bb = r * s, g * s, b * s
+            if flash_active:
+                rr += 24; gg += 18; bb -= 6
+            buf[bi] = (max(0, min(255, int(rr))) // 8) * 8
+            buf[bi + 1] = (max(0, min(255, int(gg))) // 8) * 8
+            buf[bi + 2] = (max(0, min(255, int(bb))) // 8) * 8
             fx += step_x
             fy += step_y
 
-    # 2. Paredes via DDA Raycasting (verdadeiro Wolfenstein/Doom!)
+    # 2. Paredes via DDA Raycasting + preenchimento do Z-buffer!
     for x in range(w):
         cam_x = 2.0 * x / w - 1.0
         ray_dx = dir_x + plane_x * cam_x
@@ -408,19 +472,14 @@ def render_raycast_frame(
         map_y = int(py)
         delta_x = abs(1.0 / ray_dx) if abs(ray_dx) > 1e-6 else 1e9
         delta_y = abs(1.0 / ray_dy) if abs(ray_dy) > 1e-6 else 1e9
-
         if ray_dx < 0:
-            step_x = -1
-            side_dx = (px - map_x) * delta_x
+            step_x, side_dx = -1, (px - map_x) * delta_x
         else:
-            step_x = 1
-            side_dx = (map_x + 1.0 - px) * delta_x
+            step_x, side_dx = 1, (map_x + 1.0 - px) * delta_x
         if ray_dy < 0:
-            step_y = -1
-            side_dy = (py - map_y) * delta_y
+            step_y, side_dy = -1, (py - map_y) * delta_y
         else:
-            step_y = 1
-            side_dy = (map_y + 1.0 - py) * delta_y
+            step_y, side_dy = 1, (map_y + 1.0 - py) * delta_y
 
         hit = 0
         side = 0
@@ -443,8 +502,8 @@ def render_raycast_frame(
 
         if hit == 0:
             continue
-        perp = (side_dx - delta_x) if side == 0 else (side_dy - delta_y)
-        perp = max(0.08, perp)
+        perp = max(0.08, (side_dx - delta_x) if side == 0 else (side_dy - delta_y))
+        zbuffer[x] = perp
         line_h = int(h / perp)
         draw_start = max(0, horizon - line_h // 2)
         draw_end = min(h - 1, horizon + line_h // 2)
@@ -454,11 +513,11 @@ def render_raycast_frame(
         tex_x = int(wall_x * TEX_SIZE) % TEX_SIZE
         t_arr = textures[hit]
 
-        shade = clamp(1.18 - (perp / 7.8), 0.14, 1.0)
+        shade = clamp(1.18 - (perp / 7.8) + flash_boost, 0.14, 1.15)
         if side == 1:
-            shade *= 0.78  # contraste clássico Doom entre faces N/S e E/W
+            shade *= 0.78
         if hit == 4:
-            shade = max(shade, 0.78)  # janelão do céu sempre bem iluminado!
+            shade = max(shade, 0.78)
 
         step_t = TEX_SIZE / max(1, line_h)
         tex_pos = (draw_start - (horizon - line_h // 2)) * step_t
@@ -466,299 +525,293 @@ def render_raycast_frame(
             tex_y = int(tex_pos) % TEX_SIZE
             tex_pos += step_t
             tr, tg, tb = t_arr[tex_y * TEX_SIZE + tex_x]
+            rr, gg, bb = tr * shade, tg * shade, tb * shade
+            if flash_active:
+                rr += 22; gg += 16; bb -= 4
             bi = (y * w + x) * 3
-            buf[bi] = (max(0, min(255, int(tr * shade))) // 8) * 8
-            buf[bi + 1] = (max(0, min(255, int(tg * shade))) // 8) * 8
-            buf[bi + 2] = (max(0, min(255, int(tb * shade))) // 8) * 8
+            buf[bi] = (max(0, min(255, int(rr))) // 8) * 8
+            buf[bi + 1] = (max(0, min(255, int(gg))) // 8) * 8
+            buf[bi + 2] = (max(0, min(255, int(bb))) // 8) * 8
+
+    # 3. Sprites 3D das linguagens ordenados do mais longe para o mais perto (Z-buffer REAL!)
+    inv_det = 1.0 / (plane_x * dir_y - dir_x * plane_y)
+    drawable = []
+    for e in enemies:
+        state = e["state"]  # "alive", "hit", "dying1", "dying2", "dead"
+        if state == "dead":
+            continue
+        dx = e["x"] - px
+        dy = e["y"] - py
+        dist2 = dx * dx + dy * dy
+        drawable.append((dist2, e, dx, dy))
+    drawable.sort(key=lambda t: t[0], reverse=True)
+
+    for dist2, e, dx, dy in drawable:
+        tx = inv_det * (dir_y * dx - dir_x * dy)
+        ty = inv_det * (-plane_y * dx + plane_x * dy)
+        if ty <= 0.25 or ty > 10.0:
+            continue
+        screen_x = int((w / 2) * (1 + tx / ty))
+        state = e["state"]
+        # Leve flutuação enquanto vivo; cai/estilhaça quando abatido!
+        hover = int(math.sin(frame_idx * 0.55 + e["phase"]) * (2.0 / max(1.0, ty))) if state == "alive" else 0
+        spr_h = int(abs(h / ty) * 0.62)
+        spr_w = spr_h
+        if spr_h < 3:
+            continue
+        center_y = horizon - int(spr_h * 0.14) + hover
+        if state == "dying1":
+            center_y += 2
+        elif state == "dying2":
+            spr_h = max(3, int(spr_h * 0.45))
+            center_y += int(abs(h / ty) * 0.28)
+
+        y0 = max(0, center_y - spr_h // 2)
+        y1 = min(h - 1, center_y + spr_h // 2)
+        x0 = max(0, screen_x - spr_w // 2)
+        x1 = min(w - 1, screen_x + spr_w // 2)
+
+        shade = clamp(1.18 - (ty / 8.0) + flash_boost, 0.20, 1.10)
+        spr = e["sprite"]
+
+        # Barra de vida vermelha em cima do inimigo vivo!
+        if state == "alive" and spr_h >= 12:
+            bar_y = y0 - 3
+            if 0 <= bar_y < h:
+                for bx in range(max(0, screen_x - spr_w // 3), min(w, screen_x + spr_w // 3)):
+                    if ty < zbuffer[bx]:
+                        bi = (bar_y * w + bx) * 3
+                        buf[bi], buf[bi + 1], buf[bi + 2] = 232, 48, 40
+                        if bar_y - 1 >= 0:
+                            b2 = ((bar_y - 1) * w + bx) * 3
+                            buf[b2], buf[b2 + 1], buf[b2 + 2] = 24, 24, 24
+
+        for sx in range(x0, x1 + 1):
+            if ty >= zbuffer[sx]:
+                continue  # OCULTADO ATRÁS DA PAREDE OU PILAR!!
+            u = int(((sx - (screen_x - spr_w // 2)) / max(1, spr_w)) * 16)
+            if not (0 <= u < 16):
+                continue
+            for sy in range(y0, y1 + 1):
+                v = int(((sy - (center_y - spr_h // 2)) / max(1, spr_h)) * 16)
+                if not (0 <= v < 16):
+                    continue
+                col = spr[v][u]
+                if col is None:
+                    continue
+                bi = (sy * w + sx) * 3
+                if state == "hit":
+                    # Flash branco misturado à cor original (mantém o logo legível no impacto!)
+                    buf[bi] = min(255, int(col[0] * 0.35 + 175))
+                    buf[bi + 1] = min(255, int(col[1] * 0.35 + 170))
+                    buf[bi + 2] = min(255, int(col[2] * 0.35 + 150))
+                elif state == "dying1":
+                    # Estilhaça com buracos transparentes reais (mostra a sala atrás!)
+                    if hash2(u, v, frame_idx * 7 + 13) > 135:
+                        continue
+                    if (u + v + frame_idx) % 2 == 0:
+                        buf[bi], buf[bi + 1], buf[bi + 2] = 248, 176, 40
+                    else:
+                        buf[bi], buf[bi + 1], buf[bi + 2] = 232, 56, 32
+                elif state == "dying2":
+                    if hash2(u, v, frame_idx * 11 + 29) > 95:
+                        continue
+                    buf[bi] = (int(col[0] * 0.45) // 8) * 8
+                    buf[bi + 1] = (int(col[1] * 0.25) // 8) * 8
+                    buf[bi + 2] = (int(col[2] * 0.25) // 8) * 8
+                else:
+                    buf[bi] = (max(0, min(255, int(col[0] * shade))) // 8) * 8
+                    buf[bi + 1] = (max(0, min(255, int(col[1] * shade))) // 8) * 8
+                    buf[bi + 2] = (max(0, min(255, int(col[2] * shade))) // 8) * 8
+
+        # Partículas de explosão pixelada voando ao redor no frame de hit/dying1!
+        if state in ("hit", "dying1"):
+            rad = int(spr_w * (0.65 if state == "hit" else 0.95))
+            for pi in range(10):
+                ang = (pi / 10.0) * math.pi * 2.0 + frame_idx * 0.4
+                px_e = int(screen_x + math.cos(ang) * rad * (0.55 + (pi % 3) * 0.22))
+                py_e = int(center_y + math.sin(ang) * rad * 0.72)
+                pcol = (248, 240, 120) if pi % 3 == 0 else ((248, 112, 24) if pi % 3 == 1 else (232, 40, 32))
+                for dy_p in (0, 1):
+                    for dx_p in (0, 1):
+                        xx, yy = px_e + dx_p, py_e + dy_p
+                        if 0 <= xx < w and 0 <= yy < h and ty - 0.1 < zbuffer[xx]:
+                            bi = (yy * w + xx) * 3
+                            buf[bi], buf[bi + 1], buf[bi + 2] = pcol
 
     return encode_png_rgb(w, h, buf)
 
 
 # ---------------------------------------------------------------------------
-# Escopeta Pump-Action Clássica SUPER DETALHADA (128x88, 4 quadros!)
-# Estados: idle, fire (flash enorme), pump1 (tilt + cartucho), pump2 (racking)
+# Escopeta Clássica DOOM (1993) — larga, robusta, cano achatado + madeira + mãos!
 # ---------------------------------------------------------------------------
-def render_shotgun(state: str) -> str:
-    w, h = 128, 88
+def render_doom_shotgun(state: str) -> str:
+    w, h = 148, 92
     buf = bytearray(w * h * 4)
 
-    # Muzzle flash flamejante em camadas (igual ref 2/3)
+    # Muzzle flash clássico do Doom (vertical em gota/chama amarela-laranja-branca!)
     if state == "fire":
-        cx, cy = 64, 24
-        for y in range(0, 48):
-            for x in range(18, 110):
-                dx = (x - cx) / 1.25
-                dy = (y - cy) * 1.1
+        cx, cy = 74, 24
+        for y in range(2, 48):
+            for x in range(44, 104):
+                dx = (x - cx) * 1.1
+                dy = (y - cy) * 0.85
+                # Formato chama vertical pontuda em cima + alargada na boca do cano
+                taper = 1.0 - max(0.0, (26 - y) / 26.0) * 0.52
+                dist = math.sqrt((dx / max(0.35, taper)) ** 2 + dy ** 2)
                 ang = math.atan2(dy, dx)
-                dist = math.sqrt(dx * dx + dy * dy)
-                spikes = 18.0 + 10.0 * math.sin(ang * 6.0 + 0.5) + 6.0 * math.cos(ang * 10.0)
-                noise = (hash2(x, y, 301) / 255.0) * 6.0
-                if dist < spikes + noise and y < 44:
-                    ratio = dist / max(1.0, spikes + noise)
-                    if ratio < 0.30:
+                spikes = 14.0 + 6.0 * math.sin(ang * 7.0) + (hash2(x, y, 77) / 255.0) * 5.0
+                if dist < spikes and y < 44:
+                    r = dist / max(1.0, spikes)
+                    if r < 0.34:
                         set_rgba(buf, w, h, x, y, 255, 255, 238)
-                    elif ratio < 0.58:
-                        set_rgba(buf, w, h, x, y, 255, 214, 48)
-                    elif ratio < 0.80:
-                        set_rgba(buf, w, h, x, y, 240, 88, 16)
+                    elif r < 0.62:
+                        set_rgba(buf, w, h, x, y, 255, 212, 54)
+                    elif r < 0.82:
+                        set_rgba(buf, w, h, x, y, 238, 86, 18)
                     else:
-                        set_rgba(buf, w, h, x, y, 178, 22, 22)
+                        set_rgba(buf, w, h, x, y, 168, 22, 18)
 
-    # Offset/inclinação para o pump realista!
+    # Cinemática de disparo e pump inclinado (clássico reload do Doom 1993!)
     tilt = 0.0
-    y_shift = 0
+    x_off = 0.0
+    y_off = 0.0
     if state == "fire":
-        y_shift = 6
+        y_off = 5.0
     elif state == "pump1":
-        tilt = 0.24
-        y_shift = 3
+        tilt = -0.34
+        x_off = -4.0
+        y_off = 4.0
     elif state == "pump2":
-        tilt = 0.14
-        y_shift = 5
+        tilt = -0.18
+        x_off = -2.0
+        y_off = 6.0
 
-    def tx(x: float, y: float) -> Tuple[int, int]:
-        # Transforma do espaço reto da arma para tela (com inclinação do pump)
-        rx = x - 64.0
-        ry = y - 78.0
-        nx = rx * math.cos(tilt) - ry * math.sin(tilt) + 64.0
-        ny = rx * math.sin(tilt) + ry * math.cos(tilt) + 78.0 + y_shift
-        return int(round(nx)), int(round(ny))
-
-    def paint(x0: int, y0: int, r: int, g: int, b: int) -> None:
-        sx, sy = tx(x0, y0)
-        set_rgba(buf, w, h, sx, sy, r, g, b)
+    def paint(x0: int, y0: int, r: float, g: float, b: float) -> None:
+        rx, ry = x0 - 74.0, y0 - 82.0
+        nx = rx * math.cos(tilt) - ry * math.sin(tilt) + 74.0 + x_off
+        ny = rx * math.sin(tilt) + ry * math.cos(tilt) + 82.0 + y_off
+        set_rgba(buf, w, h, int(round(nx)), int(round(ny)), r, g, b)
         if tilt != 0.0:
-            set_rgba(buf, w, h, sx + 1, sy, r, g, b)
+            set_rgba(buf, w, h, int(round(nx)) + 1, int(round(ny)), r, g, b)
 
-    # 1. Cano longo cilíndrico de aço azulado + tubo do magazine inferior + trilho ventilado
-    for y in range(20, 62):
-        # Cano principal afina para cima (perspectiva de 1ª pessoa!)
-        half = 6 + int((y - 20) * 0.20)
-        for x in range(64 - half, 64 + half + 1):
-            nx = (x - 64.0) / max(1.0, half)
-            n = (hash2(x, y, 401) - 128) * 0.10
-            # Shading metálico cilíndrico super nítido
-            spec = 222 if -0.25 < nx < 0.18 else (164 if -0.55 < nx < 0.48 else (92 if abs(nx) < 0.85 else 30))
-            if state == "fire" and y < 38:
-                spec = min(255, spec + 36)
-                r, g, b = spec + 26 + n, spec + 6 + n, spec - 22 + n
+    # 1. Cano curto, LARGO e robusto (não um cone fino!) — aço grafite azulado com brilho cilíndrico
+    for y in range(34, 62):
+        # Largura mais paralela (autêntico da combat shotgun de 1993!)
+        half = 10 + int((y - 34) * 0.16)
+        for x in range(74 - half, 74 + half + 1):
+            nx = (x - 74.0) / max(1.0, half)
+            n = (hash2(x, y, 405) - 128) * 0.12
+            # Shading suave de aço escuro no estilo sprites da id Software
+            if abs(nx) > 0.88:
+                r, g, b = 18, 20, 22
+            elif -0.30 < nx < 0.22:
+                r, g, b = 166 + n, 170 + n, 178 + n  # brilho dorsal metálico
+            elif -0.60 < nx < 0.55:
+                r, g, b = 108 + n, 112 + n, 118 + n
             else:
-                r, g, b = spec - 4 + n, spec + n, spec + 6 + n
-            # Ventilação lateral sutil no topo do cano (detalhe realista!)
-            if abs(nx) < 0.12 and 24 <= y <= 46 and (y % 4 == 0):
-                r, g, b = 32, 32, 36
-            paint(x, y, int(r), int(g), int(b))
-        # Contorno escuro externo
-        paint(64 - half - 1, y, 16, 16, 20)
-        paint(64 + half + 1, y, 16, 16, 20)
+                r, g, b = 62 + n, 64 + n, 70 + n
+            # Reflexo quente laranja no disparo
+            if state == "fire" and y < 52:
+                r += 42; g += 18; b -= 12
+            # Pequeno relevo central na boca
+            if abs(nx) < 0.08 and y < 44:
+                r -= 20; g -= 20; b -= 18
+            paint(x, y, r, g, b)
 
-    # Anel de boca do cano e massa de mira vermelha brilhante!
-    for x in range(58, 71):
-        paint(x, 20, 48, 48, 52)
-    paint(63, 17, 239, 68, 68)
-    paint(64, 17, 255, 110, 96)
-    paint(65, 17, 239, 68, 68)
-    paint(63, 18, 120, 24, 24)
-    paint(64, 18, 220, 40, 40)
-    paint(65, 18, 120, 24, 24)
+    # Anel horizontal espesso / boca chata do cano + massa de mira escura
+    for x in range(63, 86):
+        paint(x, 34, 48, 50, 56)
+        paint(x, 35, 186, 188, 196)
+        paint(x, 36, 36, 38, 42)
+    for y in range(31, 34):
+        for x in range(72, 77):
+            paint(x, y, 52, 54, 58)
+    paint(74, 30, 210, 212, 220)
 
-    # 2. Tubo magazine / braçadeira metálica de aço escovado
-    for x in range(53, 76):
-        paint(x, 40, 62, 62, 68)
-        paint(x, 41, 148, 148, 156)
-        paint(x, 42, 42, 42, 46)
-
-    # 3. Telha/pump de madeira escura ranhurada (desliza pra trás em pump1!)
-    pump_y0 = 56 if state == "pump1" else (51 if state == "pump2" else 46)
-    pump_y1 = pump_y0 + 18
-    for y in range(pump_y0, pump_y1):
-        half = 11 + int((y - pump_y0) * 0.25)
-        for x in range(64 - half, 64 + half + 1):
-            nx = abs(x - 64.0) / max(1.0, half)
+    # 2. Telha / bomba (forend) de madeira nogueira ranhurada larga e marcante
+    py0 = 56 if state == "pump1" else (52 if state == "pump2" else 48)
+    for y in range(py0, py0 + 16):
+        half = 14 + int((y - py0) * 0.14)
+        for x in range(74 - half, 74 + half + 1):
+            nx = abs(x - 74.0) / max(1.0, half)
             n = (hash2(x, y, 503) - 128) * 0.16
-            groove = -28 if (y % 3 == 0) else 8
-            sh = 1.0 - nx * 0.34
-            r = (118 + groove + n) * sh
-            g = (74 + groove * 0.7 + n) * sh
-            b = (42 + groove * 0.5 + n) * sh
-            paint(x, y, int(r), int(g), int(b))
-        paint(64 - half - 1, y, 22, 16, 12)
-        paint(64 + half + 1, y, 22, 16, 12)
+            if nx > 0.90:
+                paint(x, y, 22, 16, 12)
+                continue
+            groove = -28 if (y % 3 == 0) else 10
+            sh = 1.0 - nx * 0.38
+            paint(x, y, (118 + groove + n) * sh, (76 + groove * 0.7 + n) * sh, (42 + groove * 0.5 + n) * sh)
 
-    # 4. Receptor/coronha de aço pesado + alavanca inferior + janela de ejeção
-    for y in range(62, 88):
-        half = 14 + int((y - 62) * 0.52)
-        for x in range(64 - half, 64 + half + 1):
-            nx = (x - 64.0) / max(1.0, half)
+    # 3. Corpo / receptor largo + coronha de madeira escura descendo até a barra
+    for y in range(62, 92):
+        half = 16 + int((y - 62) * 0.60)
+        for x in range(74 - half, 74 + half + 1):
+            nx = (x - 74.0) / max(1.0, half)
             n = (hash2(x, y, 601) - 128) * 0.12
-            if abs(nx) > 0.85:
-                paint(x, y, 24, 24, 26)
-            elif -0.35 < nx < 0.35 and y < 74:
-                # Janela / trilho superior chanfrado
-                paint(x, y, int(112 + n), int(114 + n), int(120 + n))
+            if abs(nx) > 0.90:
+                paint(x, y, 18, 16, 16)
+            elif abs(nx) < 0.42:
+                # Trilho/receptor central de aço pesado
+                sh = 1.0 - abs(nx) * 0.42
+                paint(x, y, (118 + n) * sh, (118 + n) * sh, (124 + n) * sh)
             else:
-                sh = 1.0 - abs(nx) * 0.35
-                paint(x, y, int((76 + n) * sh), int((74 + n) * sh), int((78 + n) * sh))
+                # Laterais da coronha em madeira/couro escuro
+                sh = 1.0 - abs(nx) * 0.32
+                paint(x, y, (92 + n) * sh, (64 + n) * sh, (44 + n) * sh)
 
-    # 5. Mão/luva esquerda abraçando a base esquerda da telha do pump
-    for y in range(pump_y0 + 12, min(88, pump_y0 + 26)):
-        half = 11 + int((y - pump_y0) * 0.25)
-        for x in range(64 - half - 3, 64 - half + 6):
+    # 4. Mãos / luvas arredondadas clássicas abraçando a escopeta sem blocos quadrados!
+    # Esquerda (punho curvo segurando a telha do pump por baixo)
+    hy0 = py0 + 10
+    for y in range(hy0, 92):
+        progress = (y - hy0) / max(1.0, 92 - hy0)
+        # Curva orgânica arredondada
+        cx_l = 58 - progress * 8
+        rx_l = 9 + math.sin(min(1.0, progress * 1.4) * math.pi / 2) * 7
+        for x in range(int(cx_l - rx_l), int(cx_l + rx_l) + 1):
+            dx_n = abs(x - cx_l) / max(1.0, rx_l)
             n = (hash2(x, y, 619) - 128) * 0.14
-            paint(x, y, int(92 + n), int(64 + n), int(46 + n))
-        if y in (pump_y0 + 13, pump_y0 + 16, pump_y0 + 19):
-            for fx in range(64 - half - 1, 64 - half + 5):
-                paint(fx, y, 186, 140, 106)
-                paint(fx, y + 1, 118, 82, 58)
+            if dx_n > 0.88 or (y == hy0 and dx_n > 0.5):
+                paint(x, y, 22, 16, 14)
+            elif y < hy0 + 9:
+                # Dedos curvos cor de pele sombreados
+                sh = 1.0 - dx_n * 0.36
+                kn = -20 if ((x % 4 == 0) and y < hy0 + 6) else 0
+                paint(x, y, (198 + n + kn) * sh, (148 + n + kn) * sh, (112 + n + kn) * sh)
+            else:
+                sh = 1.0 - dx_n * 0.35
+                paint(x, y, (90 + n) * sh, (66 + n) * sh, (50 + n) * sh)
 
-    # 6. Braço/luva direita abraçando a base direita da arma
-    for y in range(72, 88):
-        half = 14 + int((y - 62) * 0.52)
-        for x in range(64 + half - 10, 64 + half + 4):
+    # Direita (luva arredondada apoiando a base da coronha)
+    hy_r = 70
+    for y in range(hy_r, 92):
+        progress = (y - hy_r) / max(1.0, 92 - hy_r)
+        cx_r = 90 + progress * 6
+        rx_r = 7 + math.sin(min(1.0, progress * 1.4) * math.pi / 2) * 6
+        for x in range(int(cx_r - rx_r), int(cx_r + rx_r) + 1):
+            dx_n = abs(x - cx_r) / max(1.0, rx_r)
             n = (hash2(x, y, 631) - 128) * 0.14
-            paint(x, y, int(72 + n), int(60 + n), int(52 + n))
+            if dx_n > 0.88 or (y == hy_r and dx_n > 0.5):
+                paint(x, y, 22, 16, 14)
+            elif y < hy_r + 7:
+                sh = 1.0 - dx_n * 0.36
+                paint(x, y, (190 + n) * sh, (140 + n) * sh, (106 + n) * sh)
+            else:
+                sh = 1.0 - dx_n * 0.35
+                paint(x, y, (82 + n) * sh, (60 + n) * sh, (46 + n) * sh)
 
-    # 7. Cartucho vermelho de doze voando para a direita durante o pump!
+    # 5. Cartucho vermelho e latão ejetando para a direita durante o pump!
     if state == "pump1":
-        for cy in range(38, 44):
-            for cx in range(86, 95):
-                if cx < 89:
-                    set_rgba(buf, w, h, cx, cy, 224, 188, 62)  # base de latão
-                else:
-                    set_rgba(buf, w, h, cx, cy, 220, 38, 38)   # plástico vermelho
-        set_rgba(buf, w, h, 88, 37, 255, 240, 140)
-        set_rgba(buf, w, h, 93, 39, 255, 110, 96)
+        for cy in range(32, 38):
+            for cx in range(96, 106):
+                set_rgba(buf, w, h, cx, cy, *(228, 192, 68) if cx < 99 else (218, 36, 36))
+        set_rgba(buf, w, h, 98, 31, 255, 244, 152)
 
     return encode_png_rgba(w, h, buf)
 
 
 # ---------------------------------------------------------------------------
-# Gato de Capacete Militar pixel-art (mantido da versão aprovada!)
-# ---------------------------------------------------------------------------
-def render_cat_helmet(mode: str) -> str:
-    w, h = 28, 32
-    buf = bytearray(w * h * 4)
-    for y in range(h):
-        for x in range(w):
-            n = (hash2(x, y, 901) - 128) * 0.12
-            set_rgba(buf, w, h, x, y, 36 + n, 36 + n, 38 + n)
-
-    for y in range(2, 11):
-        for x in range(w):
-            if 3 <= x <= 3 + (y - 1) and x <= 8:
-                set_rgba(buf, w, h, x, y, *(148, 108, 98) if (4 <= y <= 9 and 4 <= x <= 6 and x <= 3 + (y - 3)) else (72, 58, 48))
-            if 24 - (y - 1) <= x <= 24 and x >= 19:
-                set_rgba(buf, w, h, x, y, *(148, 108, 98) if (4 <= y <= 9 and 21 <= x <= 23 and x >= 24 - (y - 3)) else (72, 58, 48))
-
-    for y in range(10, 32):
-        for x in range(w):
-            dx = abs(x - 13.5)
-            in_face = dx <= (9.8 if y < 23 else 9.8 + (y - 23) * 0.38)
-            if not in_face:
-                continue
-            sh = 1.0 - (dx / 13.5) * 0.32
-            n = (hash2(x, y, 913) - 128) * 0.16
-            r, g, b = 152 + n, 134 + n, 118 + n
-            if dx <= 4.2 and 12 <= y <= 24:
-                r += 28; g += 26; b += 24
-            if dx > 5.0 and y in (15, 16, 19, 20, 23, 24, 27, 28, 30):
-                r -= 54; g -= 50; b -= 46
-            if y >= 25 and (dx in (3.5, 4.5) or (y in (28, 29) and dx < 2.2) or (y in (27, 30) and dx > 3.5)):
-                r -= 48; g -= 44; b -= 40
-            if 18 <= y <= 22 and dx <= 5.5:
-                r += 24; g += 20; b += 16
-            if 22 <= y <= 25 and 3 <= x <= 9:
-                r += 26; g -= 16; b -= 16
-            set_rgba(buf, w, h, x, y, r * sh, g * sh, b * sh)
-
-    for y in range(2, 13):
-        for x in range(w):
-            dx = abs(x - 13.5)
-            norm_y = (11.5 - y) / 9.5
-            if norm_y < 0:
-                continue
-            half_w = math.sqrt(max(0.0, 1.0 - norm_y * norm_y)) * 10.6
-            if y == 11:
-                half_w = 11.4
-            if y == 12:
-                if dx > 11.8 or dx < 9.5:
-                    continue
-                half_w = 11.8
-            if dx <= half_w:
-                sh = 1.0 - (dx / 13.0) * 0.36
-                n = (hash2(x, y, 929) - 128) * 0.16
-                net = -16 if ((x + y) % 3 == 0 or (x - y) % 3 == 0) else 6
-                r, g, b = (92 + n + net) * sh, (88 + n + net) * sh, (68 + n + net) * sh
-                if y == 11:
-                    r *= 0.65; g *= 0.65; b *= 0.65
-                set_rgba(buf, w, h, x, y, r, g, b)
-
-    for py in range(7, 10):
-        set_rgba(buf, w, h, 12, py, 198, 196, 184)
-        set_rgba(buf, w, h, 15, py, 198, 196, 184)
-
-    for sx, sy in [(3, 12), (3, 13), (3, 14), (3, 15), (2, 16), (2, 17), (2, 18), (2, 19), (2, 20), (3, 21), (3, 22), (4, 23)]:
-        set_rgba(buf, w, h, sx, sy, 58, 52, 42)
-        set_rgba(buf, w, h, sx + 1, sy, 92, 84, 68)
-    for sy in range(12, 20):
-        set_rgba(buf, w, h, 24, sy, 58, 52, 42)
-
-    eye_shift = -1 if mode == "left" else (1 if mode == "right" else 0)
-    for ex_base in (7, 16):
-        for py in range(13, 18):
-            for px in range(ex_base, ex_base + 5):
-                if (py == 13 or py == 17) and px in (ex_base, ex_base + 4):
-                    continue
-                set_rgba(buf, w, h, px, py, *(255, 242, 112) if mode == "fire" else (26, 18, 14))
-        if mode == "fire":
-            for py in (14, 15, 16):
-                set_rgba(buf, w, h, ex_base + 2, py, 22, 12, 10)
-            set_rgba(buf, w, h, ex_base + 1, 14, 255, 255, 255)
-        else:
-            p_x = ex_base + 2 + eye_shift
-            set_rgba(buf, w, h, p_x, 14, 10, 8, 8)
-            set_rgba(buf, w, h, p_x, 15, 10, 8, 8)
-            set_rgba(buf, w, h, ex_base + 1 + eye_shift, 14, 240, 240, 236)
-            set_rgba(buf, w, h, ex_base + 4, 14, 52, 42, 34)
-            set_rgba(buf, w, h, ex_base, 14, 52, 42, 34)
-
-    for px in range(11, 17):
-        set_rgba(buf, w, h, px, 18, 198, 48, 82)
-    for px in range(12, 16):
-        set_rgba(buf, w, h, px, 19, 220, 62, 98)
-    for px in range(13, 15):
-        set_rgba(buf, w, h, px, 20, 142, 22, 48)
-    set_rgba(buf, w, h, 12, 18, 248, 150, 175)
-
-    for wx, wy in [(8, 20), (10, 21), (8, 22), (17, 21), (19, 20), (19, 22)]:
-        set_rgba(buf, w, h, wx, wy, 56, 44, 38)
-
-    if mode == "fire":
-        for x in range(7, 21):
-            curve = 0 if 9 <= x <= 18 else -1
-            set_rgba(buf, w, h, x, 22 + curve, 120, 16, 20)
-            set_rgba(buf, w, h, x, 23 + curve, 250, 248, 244)
-            if 8 <= x <= 19:
-                set_rgba(buf, w, h, x, 24 + curve, 168, 24, 30)
-                set_rgba(buf, w, h, x, 25 + curve, 244, 240, 234)
-                set_rgba(buf, w, h, x, 26 + curve, 96, 14, 18)
-        set_rgba(buf, w, h, 9, 24, 255, 255, 255)
-        set_rgba(buf, w, h, 18, 24, 255, 255, 255)
-        for x in (11, 13, 15, 17):
-            set_rgba(buf, w, h, x, 23, 110, 96, 92)
-    else:
-        set_rgba(buf, w, h, 13, 21, 56, 38, 32)
-        set_rgba(buf, w, h, 14, 21, 56, 38, 32)
-        for x in range(10, 18):
-            set_rgba(buf, w, h, x, 22, 62, 42, 36)
-        set_rgba(buf, w, h, 9, 21, 88, 62, 54)
-        set_rgba(buf, w, h, 18, 21, 88, 62, 54)
-
-    return encode_png_rgba(w, h, buf)
-
-
-# ---------------------------------------------------------------------------
-# HUD clássico STBAR 320x44
+# HUD STBAR 320x44
 # ---------------------------------------------------------------------------
 FONT_5X7: Dict[str, List[str]] = {
     "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
@@ -838,12 +891,12 @@ def render_hud_base(top4: List[Tuple[str, float]]) -> str:
             base = 122 + n + grain
             set_rgba(buf, w, h, x, y, base, base - 1, base - 3)
 
-    for px0, px1 in [(0, 49), (50, 108), (109, 145), (146, 179), (180, 236), (237, 252), (253, 319)]:
+    for px0, px1 in [(0, 49), (50, 108), (109, 144), (145, 180), (181, 236), (237, 252), (253, 319)]:
         bevel_box(buf, w, h, px0, 0, px1, h - 1, inset=False)
-    for y in range(4, h - 4):
-        for x in range(148, 177):
-            set_rgba(buf, w, h, x, y, 36, 36, 38)
-    bevel_box(buf, w, h, 148, 4, 177, h - 4, inset=True)
+    for y in range(3, h - 3):
+        for x in range(147, 179):
+            set_rgba(buf, w, h, x, y, 40, 40, 42)
+    bevel_box(buf, w, h, 147, 3, 178, h - 3, inset=True)
 
     draw_text(buf, w, h, "AMMO", 12, 33, 1, (226, 226, 228), (156, 156, 160))
     draw_text(buf, w, h, "HEALTH", 61, 33, 1, (226, 226, 228), (156, 156, 160))
@@ -851,7 +904,7 @@ def render_hud_base(top4: List[Tuple[str, float]]) -> str:
     draw_text(buf, w, h, "ARMOR", 193, 33, 1, (226, 226, 228), (156, 156, 160))
 
     draw_text(buf, w, h, "100%", 55, 8, 2, (255, 66, 52), (145, 10, 10))
-    draw_text(buf, w, h, "100%", 183, 8, 2, (255, 66, 52), (145, 10, 10))
+    draw_text(buf, w, h, "100%", 184, 8, 2, (255, 66, 52), (145, 10, 10))
 
     for ki, (c1, c2) in enumerate([((56, 130, 246), (22, 68, 170)), ((250, 204, 21), (180, 120, 10)), ((239, 68, 68), (153, 27, 27))]):
         ky = 7 + ki * 12
@@ -886,79 +939,119 @@ def render_red_number_png(num_str: str) -> str:
     return encode_png_rgba(w, h, buf)
 
 
-def target_logo_svg(lang: str, color: str) -> str:
-    if lang == "Dart":
-        return (
-            '<rect width="64" height="64" rx="4" fill="#01243D" stroke="#40C4FF" stroke-width="3"/>'
-            '<polygon points="12,32 32,12 52,19 52,46 32,53" fill="#0175C2"/>'
-            '<polygon points="32,12 52,19 32.5,39 12,32" fill="#40C4FF"/>'
-        )
-    if lang == "Java":
-        return (
-            '<rect width="64" height="64" rx="4" fill="#FFF3E0" stroke="#E76F00" stroke-width="3"/>'
-            '<path d="M17 31h25v11a10.5 10.5 0 0 1-10.5 10.5h-4A10.5 10.5 0 0 1 17 42V31z" fill="#E76F00"/>'
-            '<path d="M42 34h4.5a5 5 0 0 1 0 10H42" fill="none" stroke="#E76F00" stroke-width="4"/>'
-            '<path d="M24 25c-2-4 3-6 1-10M33 25c-2-4 3-6 1-10" fill="none" stroke="#2563EB" stroke-width="3.5" stroke-linecap="round"/>'
-        )
-    if lang == "C#":
-        return (
-            '<rect width="64" height="64" rx="4" fill="#68217A" stroke="#D8B4FE" stroke-width="3"/>'
-            '<text x="32" y="42" text-anchor="middle" font-family="Courier New,monospace" '
-            'font-size="30" font-weight="900" fill="#FFFFFF">C#</text>'
-        )
-    if lang == "Python":
-        return (
-            '<rect width="64" height="64" rx="4" fill="#0F172A" stroke="#FFD43B" stroke-width="3"/>'
-            '<path d="M32 10c-10.4 0-9.6 4.4-9.6 4.4V20h10v2.4H18.4S10.4 22 10.4 32s6.8 9.6 6.8 9.6h4v-5.2s-.4-6.8 6.8-6.8h10.4s6.4 0 6.4-6v-6.8S46 10 32 10zm-4.8 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="#3776AB"/>'
-            '<path d="M32 54c10.4 0 9.6-4.4 9.6-4.4V44h-10v-2.4h14s8 .4 8-9.6-6.8-9.6-6.8-9.6h-4v5.2s.4 6.8-6.8 6.8H25.6s-6.4 0-6.4 6v6.8S18 54 32 54zm4.8-4a2 2 0 1 1 0-4 2 2 0 0 1 0 4z" fill="#FFD43B"/>'
-        )
-    if lang == "TypeScript":
-        return (
-            '<rect width="64" height="64" rx="4" fill="#3178C6" stroke="#93C5FD" stroke-width="3"/>'
-            '<text x="34" y="47" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" '
-            'font-size="30" font-weight="900" fill="#FFFFFF">TS</text>'
-        )
-    if lang == "JavaScript":
-        return (
-            '<rect width="64" height="64" rx="4" fill="#F0DB4F" stroke="#FEF08A" stroke-width="3"/>'
-            '<text x="41" y="49" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" '
-            'font-size="31" font-weight="900" fill="#18181B">JS</text>'
-        )
-    letter = lang[0].upper()
-    return (
-        f'<rect width="64" height="64" rx="4" fill="{color}" stroke="#FFFFFF" stroke-width="3"/>'
-        f'<text x="32" y="43" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" '
-        f'font-size="30" font-weight="900" fill="#FFFFFF">{letter}</text>'
-    )
-
-
+# ---------------------------------------------------------------------------
+# Simulação completa da run com inimigos no mapa 3D e detecção de disparo!
+# ---------------------------------------------------------------------------
 def build_doom_svg(top_hud: List[Tuple[str, float]], targets_ranked: List[Tuple[str, float]], rng_seed: str) -> str:
     rng = random.Random(rng_seed)
 
-    # RNG diário: direção e ponto inicial aleatório nas 4 salas!
+    # RNG diário: ponto inicial, direção e ordem dos inimigos nas 6 salas!
     shift = rng.randrange(len(BASE_WAYPOINTS))
     waypoints = BASE_WAYPOINTS[shift:] + BASE_WAYPOINTS[:shift]
     if rng.random() < 0.5:
         waypoints = list(reversed(waypoints))
 
-    # RNG diário: ordem de aparição dos inimigos/linguagens (mantendo top_hud real ordenado no STBAR!)
+    spawns = list(ENEMY_SPAWNS)
+    rng.shuffle(spawns)
     encounter = list(targets_ranked)
     rng.shuffle(encounter)
 
-    # 96 frames em 14.4s (~6.7 FPS suave, percurso completo nas 4 salas E1M1!)
+    enemies = []
+    for i, (lang, pct) in enumerate(encounter):
+        sx, sy = spawns[i % len(spawns)]
+        enemies.append({
+            "id": i,
+            "lang": lang,
+            "pct": pct,
+            "x": sx,
+            "y": sy,
+            "phase": rng.random() * 6.28,
+            "sprite": make_lang_sprite(lang),
+            "state": "alive",
+            "hit_frame": None,
+        })
+
     num_frames = 96
-    total = 14.4
-    slot = total / max(1, len(encounter))
+    total = 14.4  # ~6.7 FPS realistas
     textures = build_textures()
     path_samples = sample_closed_path(waypoints, num_frames)
 
+    # Rastreamento do estado da escopeta, gato, munição e inimigos por frame!
+    ammo = rng.randint(52, 96)
+    cooldown = 0
     world_imgs: List[str] = []
     world_css: List[str] = []
+    frame_gun_state: List[str] = []
+    frame_cat_state: List[str] = []
+    frame_ammo: List[int] = []
+    frame_arms: List[int] = []
+    last_arms = 0
     f_step = 100.0 / num_frames
 
     for fi, (px, py, ang) in enumerate(path_samples):
-        bob = math.sin(fi * 0.65) * 1.8
-        uri = render_raycast_frame(px, py, ang, fi, bob, textures)
+        dir_x, dir_y = math.cos(ang), math.sin(ang)
+        plane_x, plane_y = -dir_y * 0.66, dir_x * 0.66
+        inv_det = 1.0 / (plane_x * dir_y - dir_x * plane_y)
+
+        # Atualiza inimigos atingidos anteriormente
+        for e in enemies:
+            if e["hit_frame"] is not None:
+                dt_f = fi - e["hit_frame"]
+                if dt_f == 0:
+                    e["state"] = "hit"
+                elif dt_f in (1, 2):
+                    e["state"] = "dying1"
+                elif dt_f in (3, 4):
+                    e["state"] = "dying2"
+                else:
+                    e["state"] = "dead"
+
+        # Dispara automaticamente se um inimigo vivo estiver na mira e próximo!
+        fired_now = False
+        if cooldown == 0:
+            best = None
+            for e in enemies:
+                if e["state"] != "alive":
+                    continue
+                dx, dy = e["x"] - px, e["y"] - py
+                ty = inv_det * (-plane_y * dx + plane_x * dy)
+                tx = inv_det * (dir_y * dx - dir_x * dy)
+                if 1.7 < ty < 4.5:
+                    screen_x = (160 / 2) * (1 + tx / ty)
+                    if abs(screen_x - 80) <= 32:
+                        if best is None or ty < best[0]:
+                            best = (ty, e)
+            if best is not None:
+                target_e = best[1]
+                target_e["hit_frame"] = fi
+                target_e["state"] = "hit"
+                fired_now = True
+                ammo = max(1, ammo - 1)
+                last_arms = target_e["id"]
+                cooldown = 5  # fire (1) + pump1 (2) + pump2 (2)
+
+        # Estado da escopeta neste frame
+        if fired_now:
+            g_state = "fire"
+        elif cooldown in (4, 3):
+            g_state = "pump1"
+        elif cooldown in (2, 1):
+            g_state = "pump2"
+        else:
+            g_state = "idle"
+
+        # Estado do gato neste frame (sorriso maníaco no disparo + pump, senão olhando pros lados!)
+        if fired_now or cooldown >= 2:
+            c_state = "fire"
+        elif (fi // 12) % 4 == 0:
+            c_state = "left"
+        elif (fi // 12) % 4 == 2:
+            c_state = "right"
+        else:
+            c_state = "idle"
+
+        bob = math.sin(fi * 0.68) * 1.8
+        uri = render_world_frame(px, py, ang, fi, bob, textures, enemies, fired_now)
         ws = fi * f_step
         we = (fi + 1) * f_step
         world_imgs.append(f'<image class="wf-{fi}" href="{uri}" x="0" y="0" width="320" height="152" preserveAspectRatio="none"/>')
@@ -967,140 +1060,106 @@ def build_doom_svg(top_hud: List[Tuple[str, float]], targets_ranked: List[Tuple[
             f'.wf-{fi}{{animation:wf-{fi} {total:.2f}s step-end infinite;}}'
         )
 
-    gun_idle = render_shotgun("idle")
-    gun_fire = render_shotgun("fire")
-    gun_p1 = render_shotgun("pump1")
-    gun_p2 = render_shotgun("pump2")
+        frame_gun_state.append(g_state)
+        frame_cat_state.append(c_state)
+        frame_ammo.append(ammo)
+        frame_arms.append(last_arms)
+        if cooldown > 0:
+            cooldown -= 1
 
+    # Gera CSS compacto por intervalo contíguo para cada camada (gun, cat, ammo, arms)!
+    def intervals_css(cls: str, values: List[str], match_val: str) -> str:
+        stops = []
+        i = 0
+        while i < len(values):
+            if values[i] == match_val:
+                j = i
+                while j + 1 < len(values) and values[j + 1] == match_val:
+                    j += 1
+                s = i * f_step
+                e = (j + 1) * f_step
+                if s > 0:
+                    stops.append(f"{max(0.0, s - 0.01):.2f}%{{opacity:0;}}")
+                stops.append(f"{s:.2f}%,{e:.2f}%{{opacity:1;}}")
+                if e < 100.0:
+                    stops.append(f"{min(100.0, e + 0.01):.2f}%{{opacity:0;}}")
+                i = j + 1
+            else:
+                i += 1
+        if not stops:
+            return f".{cls}{{opacity:0;}}"
+        base0 = "0%{opacity:1;}" if values[0] == match_val else "0%{opacity:0;}"
+        end100 = "100%{opacity:1;}" if values[-1] == match_val else "100%{opacity:0;}"
+        return f"@keyframes {cls}{{{base0}{''.join(stops)}{end100}}}.{cls}{{animation:{cls} {total:.2f}s step-end infinite;}}"
+
+    gun_idle = render_doom_shotgun("idle")
+    gun_fire = render_doom_shotgun("fire")
+    gun_p1 = render_doom_shotgun("pump1")
+    gun_p2 = render_doom_shotgun("pump2")
     hud_uri = render_hud_base(top_hud[:4])
-    cat_idle = render_cat_helmet("idle")
-    cat_left = render_cat_helmet("left")
-    cat_right = render_cat_helmet("right")
-    cat_fire = render_cat_helmet("fire")
 
-    n = max(1, len(encounter))
-    step_pct = 100.0 / n
-    css_parts: List[str] = []
-    targets_svg: List[str] = []
-    ammo_svg: List[str] = []
-    arms_svg: List[str] = []
-    ammo_start = rng.randint(52, 96)
+    gun_state_css = (
+        intervals_css("g-idle", frame_gun_state, "idle")
+        + intervals_css("g-fire", frame_gun_state, "fire")
+        + intervals_css("g-p1", frame_gun_state, "pump1")
+        + intervals_css("g-p2", frame_gun_state, "pump2")
+    )
+    cat_state_css = (
+        intervals_css("c-left", frame_cat_state, "left")
+        + intervals_css("c-right", frame_cat_state, "right")
+        + intervals_css("c-fire", frame_cat_state, "fire")
+    )
 
-    for i, (lang, pct) in enumerate(encounter):
-        s = i * step_pct
-        enter = s + step_pct * 0.03
-        aim = s + step_pct * 0.40
-        hit = s + step_pct * 0.44
-        gone = s + step_pct * 0.66
-        e = (i + 1) * step_pct
-        color = LANGUAGE_COLORS.get(lang, "#EF4444")
-        # RNG no lado de spawn de cada alvo!
-        off_x = rng.choice([-56, -34, 0, 34, 56])
+    unique_ammo = sorted(set(frame_ammo), reverse=True)
+    ammo_imgs = []
+    ammo_css = []
+    for av in unique_ammo:
+        cls = f"am-{av}"
+        ammo_imgs.append(f'<image class="{cls}" href="{render_red_number_png(str(av))}" x="3" y="158" width="44" height="18"/>')
+        ammo_css.append(intervals_css(cls, [str(v) for v in frame_ammo], str(av)))
 
-        css_parts.append(f"""
-        @keyframes tgt-{i}{{
-          0%,{max(0.0, s - 0.01):.2f}%{{opacity:0;transform:translate({160 + off_x}px,58px) scale(0.20);}}
-          {enter:.2f}%{{opacity:1;transform:translate({160 + off_x}px,59px) scale(0.30);}}
-          {aim:.2f}%{{opacity:1;transform:translate({160 + off_x * 0.08:.1f}px,55px) scale(0.80);filter:brightness(1);}}
-          {hit:.2f}%{{opacity:1;transform:translate({160 + off_x * 0.08:.1f}px,55px) scale(0.90);filter:brightness(2.8);}}
-          {s + step_pct * 0.52:.2f}%{{opacity:0;transform:translate({160 + off_x * 0.08:.1f}px,66px) scale(0.18);filter:brightness(1);}}
-          {e:.2f}%,100%{{opacity:0;transform:translate(160px,58px) scale(0.2);}}
-        }}
-        .tgt-{i}{{animation:tgt-{i} {total:.2f}s linear infinite;transform-box:view-box;}}
-        @keyframes boom-{i}{{
-          0%,{hit - 0.01:.2f}%{{opacity:0;transform:translate(160px,55px) scale(0.35);}}
-          {hit:.2f}%{{opacity:1;transform:translate(160px,55px) scale(0.98);}}
-          {s + step_pct * 0.56:.2f}%{{opacity:0.9;transform:translate(160px,53px) scale(1.48);}}
-          {gone:.2f}%,100%{{opacity:0;transform:translate(160px,49px) scale(1.85);}}
-        }}
-        .boom-{i}{{animation:boom-{i} {total:.2f}s linear infinite;}}
-        @keyframes hv-{i}{{
-          0%,{max(0.0, s - 0.01):.2f}%{{opacity:0;}}
-          {s + 0.01:.2f}%,{e - 0.01:.2f}%{{opacity:1;}}
-          {e:.2f}%,100%{{opacity:0;}}
-        }}
-        .hv-{i}{{animation:hv-{i} {total:.2f}s step-end infinite;}}
-        """)
-
-        logo = target_logo_svg(lang, color)
-        safe_lang = lang.replace("&", "&amp;")
-        targets_svg.append(
-            f'<g class="tgt-{i}"><g transform="translate(-32,-34)">'
-            f'<rect x="0" y="-8" width="64" height="5" fill="#09090B" stroke="#71717A" stroke-width="1"/>'
-            f'<rect x="1.5" y="-6.5" width="61" height="2" fill="#EF4444"/>'
-            f'<g>{logo}</g>'
-            f'<rect x="4" y="66" width="56" height="11" fill="#09090B" fill-opacity="0.88" stroke="{color}" stroke-width="1"/>'
-            f'<text x="32" y="74" text-anchor="middle" font-family="Courier New,monospace" font-size="7.5" font-weight="900" fill="#F8FAFC">{safe_lang}</text>'
-            f'</g></g>'
-            f'<g class="boom-{i}">'
-            f'<rect x="-18" y="-18" width="9" height="9" fill="#FEF08A"/>'
-            f'<rect x="9" y="-14" width="8" height="8" fill="#F97316"/>'
-            f'<rect x="-14" y="6" width="10" height="10" fill="#EF4444"/>'
-            f'<rect x="6" y="8" width="9" height="9" fill="#FEF08A"/>'
-            f'<rect x="-6" y="-7" width="13" height="13" fill="#FFFFFF"/>'
-            f'<rect x="-26" y="-3" width="6" height="6" fill="{color}"/>'
-            f'<rect x="20" y="-4" width="6" height="6" fill="{color}"/>'
-            f'<rect x="-3" y="-26" width="6" height="6" fill="#F97316"/>'
-            f'<rect x="-4" y="20" width="6" height="6" fill="#DC2626"/>'
-            f'</g>'
-        )
-
-        ammo_uri = render_red_number_png(str(ammo_start - i))
-        ammo_svg.append(f'<image class="hv-{i}" href="{ammo_uri}" x="3" y="158" width="44" height="18"/>')
-
-        col = i % 3
-        row = i // 3
-        ax = 111 + col * 11
-        ay = 158 + row * 12
-        arms_svg.append(
-            f'<g class="hv-{i}">'
+    arms_imgs = []
+    arms_css = []
+    for idx in range(len(encounter)):
+        cls = f"ar-{idx}"
+        col, row = idx % 3, idx // 3
+        ax, ay = 111 + col * 11, 158 + row * 12
+        arms_imgs.append(
+            f'<g class="{cls}">'
             f'<rect x="{ax}" y="{ay}" width="10" height="10" fill="#7F1D1D" fill-opacity="0.72" stroke="#FDE047" stroke-width="0.9"/>'
-            f'<text x="{ax + 5}" y="{ay + 7.6}" text-anchor="middle" font-family="Courier New,monospace" font-size="6.8" font-weight="900" fill="#FDE047">{i + 1}</text>'
+            f'<text x="{ax + 5}" y="{ay + 7.6}" text-anchor="middle" font-family="Courier New,monospace" font-size="6.8" font-weight="900" fill="#FDE047">{idx + 1}</text>'
             f'</g>'
         )
+        arms_css.append(intervals_css(cls, [str(v) for v in frame_arms], str(idx)))
 
-    # Ciclo completo da escopeta pump-action sincronizado com cada disparo!
-    # Arco em U clássico (figure-8) do E1M1 durante a corrida + recuo + pump + cartucho!
-    gun_css = f"""
-      image{{image-rendering:pixelated;image-rendering:crisp-edges}}
-      @keyframes gun-u-bob{{
-        0%  {{transform:translate(0px,0px)}}
-        12% {{transform:translate(-8px,4px)}}
-        24% {{transform:translate(0px,8px)}}
-        36% {{transform:translate(8px,4px)}}
-        42% {{transform:translate(0px,1px)}}
-        45% {{transform:translate(0px,11px)}}
-        54% {{transform:translate(2px,6px)}}
-        66% {{transform:translate(-3px,4px)}}
-        78% {{transform:translate(-8px,5px)}}
-        90% {{transform:translate(7px,4px)}}
-        100%{{transform:translate(0px,0px)}}
-      }}
-      .gun-wrap{{animation:gun-u-bob {slot:.2f}s ease-in-out infinite;}}
-      @keyframes g-idle{{0%,43%{{opacity:1;}}44%,72%{{opacity:0;}}73%,100%{{opacity:1;}}}}
-      @keyframes g-fire{{0%,43%{{opacity:0;}}44%,52%{{opacity:1;}}53%,100%{{opacity:0;}}}}
-      @keyframes g-p1  {{0%,52%{{opacity:0;}}53%,64%{{opacity:1;}}65%,100%{{opacity:0;}}}}
-      @keyframes g-p2  {{0%,64%{{opacity:0;}}65%,72%{{opacity:1;}}73%,100%{{opacity:0;}}}}
-      .g-idle{{animation:g-idle {slot:.2f}s step-end infinite;}}
-      .g-fire{{animation:g-fire {slot:.2f}s step-end infinite;}}
-      .g-p1  {{animation:g-p1   {slot:.2f}s step-end infinite;}}
-      .g-p2  {{animation:g-p2   {slot:.2f}s step-end infinite;}}
-      @keyframes flash-bg{{0%,43%{{opacity:0;}}45%{{opacity:0.20;}}52%,100%{{opacity:0;}}}}
-      .flash-bg{{animation:flash-bg {slot:.2f}s linear infinite;}}
-      @keyframes c-left {{0%,18%{{opacity:1;}}19%,100%{{opacity:0;}}}}
-      @keyframes c-right{{0%,72%{{opacity:0;}}73%,88%{{opacity:1;}}89%,100%{{opacity:0;}}}}
-      @keyframes c-fire {{0%,43%{{opacity:0;}}44%,66%{{opacity:1;}}67%,100%{{opacity:0;}}}}
-      .c-left {{animation:c-left  {slot * 2:.2f}s step-end infinite;}}
-      .c-right{{animation:c-right {slot * 2:.2f}s step-end infinite;}}
-      .c-fire {{animation:c-fire  {slot:.2f}s step-end infinite;}}
+    bob_css = """
+      image{image-rendering:pixelated;image-rendering:crisp-edges;}
+      @keyframes gun-u-bob{
+        0%  {transform:translate(0px,0px);}
+        12% {transform:translate(-8px,4px);}
+        25% {transform:translate(0px,7px);}
+        38% {transform:translate(8px,4px);}
+        50% {transform:translate(0px,0px);}
+        62% {transform:translate(-8px,4px);}
+        75% {transform:translate(0px,7px);}
+        88% {transform:translate(8px,4px);}
+        100%{transform:translate(0px,0px);}
+      }
+      .gun-wrap{animation:gun-u-bob 2.40s ease-in-out infinite;}
     """
 
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="760" height="466" viewBox="0 0 320 196" role="img" aria-label="LANG-DOOM E1M1 — gato de capacete percorrendo 4 salas e atirando nas linguagens de programação">
-  <!-- run-seed: {rng_seed} -->
+    killed_count = sum(1 for e in enemies if e["hit_frame"] is not None)
+    print(f"Inimigos atingidos no trajeto: {killed_count}/{len(enemies)} (seed={rng_seed})")
+
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="760" height="466" viewBox="0 0 320 196" role="img" aria-label="LANG-DOOM E1M1 — gato de capacete pixel-art percorrendo 4 salas com inimigos reais no mapa">
+  <!-- run-seed: {rng_seed} | kills: {killed_count}/{len(enemies)} -->
   <style>
-    {gun_css}
+    {bob_css}
+    {gun_state_css}
+    {cat_state_css}
+    {''.join(ammo_css)}
+    {''.join(arms_css)}
     {''.join(world_css)}
-    {''.join(css_parts)}
   </style>
   <defs>
     <clipPath id="vpClip"><rect x="0" y="0" width="320" height="152"/></clipPath>
@@ -1110,24 +1169,23 @@ def build_doom_svg(top_hud: List[Tuple[str, float]], targets_ranked: List[Tuple[
   <g clip-path="url(#cardClip)">
     <g clip-path="url(#vpClip)">
       {''.join(world_imgs)}
-      {''.join(targets_svg)}
-      <rect class="flash-bg" x="0" y="0" width="320" height="152" fill="#FDE047"/>
       <g class="gun-wrap">
-        <image class="g-idle" href="{gun_idle}" x="96" y="66" width="128" height="88"/>
-        <image class="g-fire" href="{gun_fire}" x="96" y="66" width="128" height="88"/>
-        <image class="g-p1"   href="{gun_p1}"   x="96" y="66" width="128" height="88"/>
-        <image class="g-p2"   href="{gun_p2}"   x="96" y="66" width="128" height="88"/>
+        <image class="g-idle" href="{gun_idle}" x="86" y="62" width="148" height="92"/>
+        <image class="g-fire" href="{gun_fire}" x="86" y="62" width="148" height="92"/>
+        <image class="g-p1"   href="{gun_p1}"   x="86" y="62" width="148" height="92"/>
+        <image class="g-p2"   href="{gun_p2}"   x="86" y="62" width="148" height="92"/>
       </g>
     </g>
 
     <image href="{hud_uri}" x="0" y="152" width="320" height="44"/>
-    {''.join(ammo_svg)}
-    {''.join(arms_svg)}
+    {''.join(ammo_imgs)}
+    {''.join(arms_imgs)}
 
-    <image href="{cat_idle}" x="149" y="157" width="27" height="32"/>
-    <image class="c-left"  href="{cat_left}"  x="149" y="157" width="27" height="32"/>
-    <image class="c-right" href="{cat_right}" x="149" y="157" width="27" height="32"/>
-    <image class="c-fire"  href="{cat_fire}"  x="149" y="157" width="27" height="32"/>
+    <!-- Retrato pixel-art fiel ao gato de capacete enviado pelo proprietário -->
+    <image href="{CAT_IDLE}" x="148" y="156" width="30" height="36"/>
+    <image class="c-left"  href="{CAT_LEFT}"  x="148" y="156" width="30" height="36"/>
+    <image class="c-right" href="{CAT_RIGHT}" x="148" y="156" width="30" height="36"/>
+    <image class="c-fire"  href="{CAT_FIRE}"  x="148" y="156" width="30" height="36"/>
   </g>
   <rect x="0.5" y="0.5" width="319" height="195" rx="4" fill="none" stroke="#30363D" stroke-width="1"/>
 </svg>
