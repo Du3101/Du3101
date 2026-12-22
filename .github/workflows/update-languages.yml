@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Gerar gráficos SVG (nova run RNG diária do LANG-DOOM)
+      - name: Gerar gráficos SVG (mapa fixo conectado às linguagens reais)
         env:
           GITHUB_LOGIN: Du3101
           PORTFOLIO_READ_TOKEN: ${{ secrets.PORTFOLIO_READ_TOKEN }}
@@ -35,11 +35,17 @@ jobs:
           OUTPUT_DIR: assets
         run: |
           if [ -z "$PORTFOLIO_READ_TOKEN" ] && [ -f assets/.languages.sig ]; then
-            echo "PORTFOLIO_READ_TOKEN não configurado; mantendo percentuais atuais."
-          else
-            python3 scripts/generate_languages_svg.py
+            echo "PORTFOLIO_READ_TOKEN não configurado; mantendo SVGs atuais."
+            exit 0
           fi
-          python3 scripts/generate_doom_svg.py
+          BEFORE="$(cat assets/.languages.sig 2>/dev/null || true)"
+          python3 scripts/generate_languages_svg.py
+          AFTER="$(cat assets/.languages.sig 2>/dev/null || true)"
+          if [ "$BEFORE" != "$AFTER" ] || [ ! -f assets/doom-languages.svg ]; then
+            python3 scripts/generate_doom_svg.py
+          else
+            echo "Percentuais inalterados — mantendo doom-languages.svg atual."
+          fi
 
       - name: Commitar SVGs se houver alteração
         run: |
