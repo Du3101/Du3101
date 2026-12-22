@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-LANG-DOOM v4 — Curta animado de ~60 segundos em SVG puro (zero JS) inspirado
+LANG-DOOM v5 — Curta animado fluido (~30s) em SVG puro (zero JS) inspirado
 no Doom E1M1 (1993), com mapa FIXO detalhado (sem RNG):
 
-  1. Porta blindada inicial abrindo verticalmente estilo Doom (0–4.5s)
-  2. Tour pelas 6 áreas temáticas do E1M1 encontrando as 6 principais linguagens
-     reais no mapa 3D (Z-buffer), com pausa clara de leitura + etiqueta retro,
-     disparo da escopeta Doom, muzzle flash, pump-action com ejeção de cartucho
-     e sorriso maníaco do gato de capacete pixelado!
+  1. Porta blindada inicial abrindo verticalmente estilo Doom
+  2. Tour rápido e fluido pelas 6 áreas temáticas do E1M1 encontrando as 6
+     principais linguagens reais no mapa 3D (Z-buffer), com pausa legível +
+     etiqueta retro, disparo da escopeta Doom, muzzle flash, pump-action com
+     ejeção de cartucho e cara de maníaco estilo Doomguy no gato de capacete!
   3. Entrada na cabine do elevador de saída (EXIT) com porta fechando
   4. Tela clássica de finalização de fase (E1M1 FINISHED — KILLS 100%,
-     linguagens e percentuais reais, TIME 01:00)
+     linguagens e percentuais reais, TIME sincronizado com a duração real)
 
 100% conectado a assets/.languages.sig (sem dependências externas no CI).
 """
@@ -708,7 +708,7 @@ def render_banner_overlay(buf: bytearray, w: int, h: int, label: str, color_hex:
 # ---------------------------------------------------------------------------
 # Tela de finalização de fase estilo DOOM (E1M1 FINISHED — 320x152)
 # ---------------------------------------------------------------------------
-def render_intermission_screen(items: List[Tuple[str, float]]) -> str:
+def render_intermission_screen(items: List[Tuple[str, float]], time_str: str = "00:30") -> str:
     w, h = 320, 152
     buf = bytearray(w * h * 4)
     # Fundo de pedra/tijolo escuro estilo Intermission 1993
@@ -744,7 +744,7 @@ def render_intermission_screen(items: List[Tuple[str, float]]) -> str:
     draw_text(buf, w, h, "ITEMS", 22, 76, 2, (228, 228, 232), (148, 148, 154))
     draw_text(buf, w, h, "100%", 96, 76, 2, (255, 224, 96), (206, 140, 16))
     draw_text(buf, w, h, "TIME", 22, 102, 2, (228, 228, 232), (148, 148, 154))
-    draw_text(buf, w, h, "01:00", 88, 102, 2, (255, 78, 56), (148, 12, 12))
+    draw_text(buf, w, h, time_str, 88, 102, 2, (255, 78, 56), (148, 12, 12))
 
     # Coluna direita: tabela STACK com percentuais reais das 6 linguagens!
     bevel_box(buf, w, h, 172, 48, 302, 134, inset=True)
@@ -955,7 +955,7 @@ def render_red_number_png(num_str: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Timeline coreografada de 60.0s (durações variáveis -> super compacta e legível!)
+# Timeline coreografada fluida (~30s — passo rápido + leitura clara!)
 # ---------------------------------------------------------------------------
 def lerp(a: float, b: float, t: float) -> float:
     return a + (b - a) * t
@@ -1001,74 +1001,76 @@ def build_doom_svg(items: List[Tuple[str, float]]) -> str:
         for s in range(steps):
             t = (s + 1) / steps
             bob = math.sin((s + 1) * 0.95) * 1.6
-            c_st = "left" if (s % 6 < 2) else ("right" if (s % 6 >= 4) else "idle")
+            c_st = "left" if (s % 9 < 3) else ("right" if (s % 9 >= 6) else "idle")
             push(step_dur, lerp(x0, x1, t), lerp(y0, y1, t), lerp_ang(a0, a1, t), "idle", c_st, arm, bob=bob)
 
     def encounter(e_idx: int, px: float, py: float, ang: float):
-        """Pausa clara para ler a linguagem + tiro + pump + explosão + desaparecimento!"""
+        """Pausa legível para ver a linguagem + tiro + pump + cara de maníaco!"""
         nonlocal ammo
         e = enemies[e_idx]
         lbl = f"{e['lang'].upper()}  {e['pct']:.1f}%"
         col = LANGUAGE_COLORS.get(e["lang"], "#EF4444")
-        # 2.5s olhando pro inimigo parado/flutuando com placa clara no topo!
-        push(1.25, px, py, ang, "idle", "idle", e_idx, banner=(lbl, col))
-        push(1.25, px, py, ang, "idle", "left", e_idx, banner=(lbl, col))
-        # Disparo!
+        # 1.40s olhando pro inimigo com placa clara no topo (tempo bom sem travar!)
+        push(0.70, px, py, ang, "idle", "idle", e_idx, banner=(lbl, col))
+        push(0.70, px, py, ang, "idle", "left", e_idx, banner=(lbl, col))
+        # Disparo + cara de maníaco estilo Doomguy!
         e["state"] = "hit"
         ammo -= 1
-        push(0.24, px, py, ang, "fire", "fire", e_idx, flash=True, banner=(lbl, col))
+        push(0.16, px, py, ang, "fire", "fire", e_idx, flash=True, banner=(lbl, col))
         # Pump 1 + cartucho ejetando + estilhaços transparentes
         e["state"] = "dying1"
-        push(0.26, px, py, ang, "pump1", "fire", e_idx, banner=(lbl, col))
-        push(0.26, px, py, ang, "pump1", "fire", e_idx)
+        push(0.18, px, py, ang, "pump1", "fire", e_idx, banner=(lbl, col))
+        push(0.16, px, py, ang, "pump1", "fire", e_idx)
         # Pump 2 + restos sumindo
         e["state"] = "dying2"
-        push(0.26, px, py, ang, "pump2", "fire", e_idx)
+        push(0.16, px, py, ang, "pump2", "fire", e_idx)
         e["state"] = "dead"
-        push(0.32, px, py, ang, "idle", "idle", e_idx)
+        push(0.14, px, py, ang, "idle", "idle", e_idx)
 
-    # --- ATO 1: Porta blindada abrindo no Hangar (0.0s – 4.5s) ---
-    push(1.10, 2.1, 2.2, 0.0, "idle", "idle", 0, door=0.0)
+    # --- ATO 1: Porta blindada abrindo no Hangar ---
+    push(0.55, 2.1, 2.2, 0.0, "idle", "idle", 0, door=0.0)
     for d in [0.14, 0.30, 0.48, 0.66, 0.84, 1.0]:
-        push(0.28, 2.1, 2.2, 0.0, "idle", "idle", 0, door=d)
-    push(0.62, 2.1, 2.2, 0.0, "idle", "right", 0, door=1.0)
-    push(0.60, 2.1, 2.2, 0.0, "idle", "idle", 0, door=1.0)
+        push(0.14, 2.1, 2.2, 0.0, "idle", "idle", 0, door=d)
+    push(0.30, 2.1, 2.2, 0.0, "idle", "right", 0, door=1.0)
 
     # --- ATO 2: Hangar -> Inimigo #0 (Dart) ---
-    walk(2.1, 2.2, 0.0, 2.9, 2.2, 0.0, 4, 0.42, 0)
+    walk(2.1, 2.2, 0.0, 2.9, 2.2, 0.0, 4, 0.16, 0)
     encounter(0, 2.9, 2.2, 0.0)
 
     # --- ATO 3: Passagem -> Corredor Norte -> Inimigo #1 (Java) ---
-    walk(2.9, 2.2, 0.0, 6.2, 2.1, 0.0, 9, 0.34, 0)
+    walk(2.9, 2.2, 0.0, 6.2, 2.1, 0.0, 9, 0.14, 0)
     encounter(1, 6.2, 2.1, 0.0)
 
     # --- ATO 4: Contornando canto -> Sala de Pilares -> Inimigo #2 (C#) ---
-    walk(6.2, 2.1, 0.0, 10.2, 2.1, 0.35, 8, 0.34, 1)
-    walk(10.2, 2.1, 0.35, 11.2, 2.2, 1.50, 5, 0.34, 1)
+    walk(6.2, 2.1, 0.0, 10.2, 2.1, 0.35, 8, 0.14, 1)
+    walk(10.2, 2.1, 0.35, 11.2, 2.2, 1.50, 5, 0.14, 1)
     encounter(2, 11.2, 2.2, 1.52)
 
     # --- ATO 5: Descendo para Passarela Nukage -> Inimigo #3 (Python) ---
-    walk(11.2, 2.2, 1.52, 9.6, 5.2, 1.68, 9, 0.34, 2)
+    walk(11.2, 2.2, 1.52, 9.6, 5.2, 1.68, 9, 0.14, 2)
     encounter(3, 9.6, 5.2, 1.65)
 
     # --- ATO 6: Cruzando o Nukage -> Sala de Computadores -> Inimigo #4 (TypeScript) ---
-    walk(9.6, 5.2, 1.65, 9.4, 9.4, 2.95, 9, 0.34, 3)
-    walk(9.4, 9.4, 2.95, 6.0, 8.8, 3.05, 9, 0.34, 3)
+    walk(9.6, 5.2, 1.65, 9.4, 9.4, 2.95, 9, 0.14, 3)
+    walk(9.4, 9.4, 2.95, 6.0, 8.8, 3.05, 9, 0.14, 3)
     encounter(4, 6.0, 8.8, 3.05)
 
     # --- ATO 7: Voltando para o Corredor de Saída (Exit) -> Inimigo #5 (JavaScript) ---
-    walk(6.0, 8.8, 3.05, 9.4, 8.7, 0.0, 10, 0.34, 4)
+    walk(6.0, 8.8, 3.05, 9.4, 8.7, 0.0, 10, 0.14, 4)
     encounter(5, 9.4, 8.7, 0.0)
 
     # --- ATO 8: Entrando no elevador de saída (EXIT) + porta fechando ---
-    walk(9.4, 8.7, 0.0, 11.4, 8.6, 0.0, 8, 0.34, 5)
+    walk(9.4, 8.7, 0.0, 11.4, 8.6, 0.0, 8, 0.14, 5)
     for d in [0.85, 0.65, 0.42, 0.20, 0.0]:
-        push(0.30, 11.4, 8.6, 0.0, "idle", "idle", 5, door=d, banner=("EXIT", "#EAB308"))
-    push(0.80, 11.4, 8.6, 0.0, "idle", "fire", 5, door=0.0, banner=("EXIT", "#EAB308"), show_gun=False)
+        push(0.15, 11.4, 8.6, 0.0, "idle", "idle", 5, door=d, banner=("EXIT", "#EAB308"))
+    push(0.45, 11.4, 8.6, 0.0, "idle", "fire", 5, door=0.0, banner=("EXIT", "#EAB308"), show_gun=False)
 
-    # --- ATO 9: Tela clássica de finalização de fase (E1M1 FINISHED — 6.0s!) ---
-    inter_uri = render_intermission_screen(items)
-    frames.append((6.20, inter_uri, "idle", "fire", ammo, 5, False))
+    # --- ATO 9: Tela clássica de finalização de fase (E1M1 FINISHED — 4.2s!) ---
+    inter_dur = 4.20
+    run_secs = int(round(sum(d for d, *_ in frames) + inter_dur))
+    time_str = f"{run_secs // 60:02d}:{run_secs % 60:02d}"
+    inter_uri = render_intermission_screen(items, time_str)
+    frames.append((inter_dur, inter_uri, "idle", "fire", ammo, 5, False))
 
     total = sum(d for d, *_ in frames)
     print(f"Total frames: {len(frames)} | Duração exata: {total:.2f}s | Kills: 6/6")
@@ -1171,10 +1173,10 @@ def build_doom_svg(items: List[Tuple[str, float]]) -> str:
         75% {transform:translate(6px,4px);}
         100%{transform:translate(0px,0px);}
       }
-      .gun-wrap{animation:gun-u-bob 2.4s ease-in-out infinite;}
+      .gun-wrap{animation:gun-u-bob 1.1s ease-in-out infinite;}
     """
 
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="760" height="466" viewBox="0 0 320 196" role="img" aria-label="LANG-DOOM E1M1 — curta de 60 segundos com porta inicial, 6 linguagens no mapa, elevador e tela final de fase">
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="760" height="466" viewBox="0 0 320 196" role="img" aria-label="LANG-DOOM E1M1 — curta fluido de {int(round(total))} segundos com porta inicial, 6 linguagens no mapa, elevador e tela final de fase">
   <!-- duration: {total:.2f}s | frames: {len(frames)} -->
   <style>
     {bob_css}
