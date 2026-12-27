@@ -1,1 +1,1 @@
-[["Dart", 30.21], ["Java", 20.84], ["C#", 20.05], ["Python", 10.32], ["JavaScript", 8.18], ["TypeScript", 6.62], ["HTML", 2.18], ["CSS", 0.7], ["Outras", 0.9]]
+[["Dart", 29.67], ["Java", 20.47], ["C#", 19.69], ["Python", 10.14], ["TypeScript", 8.13], ["JavaScript", 8.04], ["HTML", 2.14], ["Astro", 0.76], ["Outras", 0.95]]
