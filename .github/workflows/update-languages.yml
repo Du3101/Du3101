@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   generate:
-    name: Gerar SVGs de linguagens (claro e escuro)
+    name: Gerar SVGs de linguagens e estatísticas (claro e escuro)
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -27,34 +27,36 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Gerar gráficos SVG (mapa fixo conectado às linguagens reais)
+      - name: Gerar gráficos SVG (linguagens, mapa fixo e estatísticas)
         env:
           GITHUB_LOGIN: Du3101
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PORTFOLIO_READ_TOKEN: ${{ secrets.PORTFOLIO_READ_TOKEN }}
           EXTRA_PUBLIC_REPOS: Edudu720/Memora,Edudu720/cosmic-atlas
           OUTPUT_DIR: assets
         run: |
           if [ -z "$PORTFOLIO_READ_TOKEN" ] && [ -f assets/.languages.sig ]; then
-            echo "PORTFOLIO_READ_TOKEN não configurado; mantendo SVGs atuais."
-            exit 0
-          fi
-          BEFORE="$(cat assets/.languages.sig 2>/dev/null || true)"
-          python3 scripts/generate_languages_svg.py
-          AFTER="$(cat assets/.languages.sig 2>/dev/null || true)"
-          if [ "$BEFORE" != "$AFTER" ] || [ ! -f assets/doom-languages.svg ]; then
-            python3 scripts/generate_doom_svg.py
+            echo "PORTFOLIO_READ_TOKEN não configurado; mantendo SVGs de linguagens atuais."
           else
-            echo "Percentuais inalterados — mantendo doom-languages.svg atual."
+            BEFORE="$(cat assets/.languages.sig 2>/dev/null || true)"
+            python3 scripts/generate_languages_svg.py
+            AFTER="$(cat assets/.languages.sig 2>/dev/null || true)"
+            if [ "$BEFORE" != "$AFTER" ] || [ ! -f assets/doom-languages.svg ]; then
+              python3 scripts/generate_doom_svg.py
+            else
+              echo "Percentuais inalterados — mantendo doom-languages.svg atual."
+            fi
           fi
+          python3 scripts/generate_stats_svg.py
 
       - name: Commitar SVGs se houver alteração
         run: |
-          if [ -n "$(git status --porcelain assets/languages-light.svg assets/languages-dark.svg assets/doom-languages.svg assets/.languages.sig)" ]; then
+          if [ -n "$(git status --porcelain assets/languages-light.svg assets/languages-dark.svg assets/doom-languages.svg assets/.languages.sig assets/stats-light.svg assets/stats-dark.svg assets/.stats.sig)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add assets/languages-light.svg assets/languages-dark.svg assets/doom-languages.svg assets/.languages.sig
-            git commit -m "chore: atualiza graficos de tecnologias"
+            git add assets/languages-light.svg assets/languages-dark.svg assets/doom-languages.svg assets/.languages.sig assets/stats-light.svg assets/stats-dark.svg assets/.stats.sig
+            git commit -m "chore: atualiza graficos de tecnologias e estatisticas"
             git push
           else
-            echo "Nenhuma alteração nos percentuais de linguagem."
+            echo "Nenhuma alteração nos gráficos ou estatísticas."
           fi
