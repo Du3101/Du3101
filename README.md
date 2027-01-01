@@ -8,6 +8,9 @@
   <img src="https://img.shields.io/badge/Localização-Americana%2C%20SP%20·%20Brasil-1E293B?style=flat-square" alt="Localização: Americana, SP, Brasil" />
   <img src="https://img.shields.io/badge/Formação-ADS%20·%20FATEC%20Americana-2563EB?style=flat-square" alt="ADS — FATEC Americana" />
   <img src="https://img.shields.io/badge/Inglês-Avançado%20·%20TOEIC%20870-0F766E?style=flat-square" alt="Inglês Avançado — TOEIC 870" />
+  <a href="https://portfolio-eduardo-trevisan.pages.dev/pt-BR">
+    <img src="https://img.shields.io/badge/Portfólio-Site%20ao%20vivo-15803D?style=flat-square&logo=cloudflarepages&logoColor=white" alt="Portfólio online de Eduardo Moraes Trevisan" />
+  </a>
   <a href="https://www.linkedin.com/in/eduardo-moraes-trevisan-55a649275">
     <img src="https://img.shields.io/badge/LinkedIn-Conectar-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="LinkedIn de Eduardo Moraes Trevisan" />
   </a>
@@ -33,7 +36,7 @@ Meu foco é construir software com **arquitetura organizada**, **regras de negó
 
 I am **Eduardo Moraes Trevisan**, a **Systems Analysis and Development** graduate from **FATEC Americana** (December 2026, awaiting diploma issuance) and a former **Systems Development** technical student at **ETEC Polivalente de Americana**, based in **Americana, São Paulo, Brazil**.
 
-I build software with clean, modular architecture, clear domain modeling, automated testing, and reliable integration across APIs, user interfaces, and relational databases. My academic and collaborative projects focus on **Java 21**, **Spring Boot**, **Flutter/Dart**, **IoT (ESP32/MQTT)**, and **web interfaces**, alongside private personal work exploring local-first desktop assistants and natural language processing for Brazilian Portuguese. I am fluent in Portuguese (native) and hold an advanced level of English (**TOEIC Listening & Reading: 870**, 2025).
+I build software with clean, modular architecture, clear domain modeling, automated testing, and reliable integration across APIs, user interfaces, and relational databases. My academic, personal, and collaborative projects focus on **Java 21**, **Spring Boot**, **Flutter/Dart**, **IoT (ESP32/MQTT)**, and **modern web interfaces (Astro, TypeScript, Three.js)**, alongside private personal work exploring local-first desktop assistants and natural language processing for Brazilian Portuguese. You can also explore my interactive bilingual portfolio live at [portfolio-eduardo-trevisan.pages.dev/en](https://portfolio-eduardo-trevisan.pages.dev/en). I am fluent in Portuguese (native) and hold an advanced level of English (**TOEIC Listening & Reading: 870**, 2025).
 
 </details>
 
@@ -68,14 +71,14 @@ I build software with clean, modular architecture, clear domain modeling, automa
 
 > Tecnologias aplicadas nos projetos abaixo, organizadas por contexto de uso.
 
-### Projetos públicos (acadêmicos e colaborativos)
+### Projetos públicos e publicados
 
-- **Linguagens:** Java 21 · Dart · JavaScript (ES Modules) · HTML5 · CSS3
+- **Linguagens:** Java 21 · Dart · TypeScript · JavaScript (ES Modules) · HTML5 · CSS3
 - **Backend:** Spring Boot (`3.4.5` / `4.1.0`) · Spring Security (`BCrypt` / `RBAC`, `Argon2id` / `JWT`) · Spring Data JPA · Bean Validation · OpenAPI / Swagger
-- **Frontend e Mobile:** Flutter · Three.js · Vite
+- **Frontend e Mobile:** Astro · Preact · Flutter · Three.js · Tailwind CSS · Vite
 - **Banco de dados:** PostgreSQL · H2 · Flyway
 - **IoT e comunicação *(Memora)*:** ESP32 (`MPU6050`, `PulseSensor`) · MQTT `3.1.1`
-- **Qualidade, DevOps e ferramentas:** JUnit 5 · MockMvc · Testcontainers *(no Memora)* · Docker · Git · GitHub Actions · Maven · Render · GitHub Pages
+- **Qualidade, DevOps e ferramentas:** JUnit 5 · MockMvc · Testcontainers *(no Memora)* · Vitest · Playwright (`axe-core`) · Docker · Git · GitHub Actions · Maven · Cloudflare Pages · Render · GitHub Pages
 - **Arquitetura e práticas:** Design Patterns (GoF) · Clean Architecture · RBAC · Spec-Driven Development · UML · Acessibilidade (WCAG)
 
 ### Projetos privados em desenvolvimento
@@ -89,10 +92,18 @@ I build software with clean, modular architecture, clear domain modeling, automa
 
 ---
 
-## Projeto em destaque (público próprio)
+## Projetos em destaque (próprios)
+
+### [Portfólio Interativo — Digital Observatory](https://portfolio-eduardo-trevisan.pages.dev/pt-BR) · [Versão em inglês](https://portfolio-eduardo-trevisan.pages.dev/en)
+> Projeto pessoal publicado · **Site público ao vivo (repositório mantido privado)**
+
+- **Problema:** reunir trajetória, projetos e demonstrações interativas em um portfólio bilíngue rápido, acessível e com identidade visual autoral.
+- **Stack principal:** Astro · TypeScript (`strict`) · Preact · Three.js · Tailwind CSS · Zod · Web Audio API · Vitest · Playwright (`axe-core`) · Cloudflare Pages.
+- **Principais funcionalidades:** site estático bilíngue (`pt-BR` / `en`) com modo claro/escuro acessível (WCAG 2.1 AA), cenário 3D interativo (*Digital Observatory — Torre do Jardim*) sincronizado ao tema, experiência de xadrez 3D (*Mesa de Xadrez* com `chess.js` e engine em Web Worker), trilha ambiente generativa local via Web Audio API e galeria com lightbox acessível.
+- **Minha participação:** concepção, especificação orientada por *Spec-Driven Development*, implementação completa, testes automatizados (unitários, E2E e acessibilidade) e publicação no Cloudflare Pages.
 
 ### [E-commerce com Promoções Avançadas](https://github.com/Du3101/ecommerce-promocoes-avancadas)
-> Projeto acadêmico em equipe — FATEC Americana · **Repositório próprio (`Du3101`)**
+> Projeto acadêmico em equipe — FATEC Americana · **Repositório público próprio (`Du3101`)**
 
 - **Problema:** modelar e integrar regras reais de comércio eletrônico (catálogo recursivo, combos, concorrência em estoque, motor de promoções, checkout, pagamento e auditoria) sem acoplamento excessivo.
 - **Stack principal:** Java 21 · Spring Boot 3.4.5 · Spring Security (RBAC) · Spring Data JPA · Flyway (`V1`–`V3`) · H2 / PostgreSQL · OpenAPI/Swagger · HTML5 / CSS3 / JS ES Modules · JUnit 5 / MockMvc.
@@ -158,6 +169,7 @@ Projeto de **processamento de linguagem natural (NLP) voltado ao português bras
 
 ## Contato
 
+- **Portfólio:** [portfolio-eduardo-trevisan.pages.dev](https://portfolio-eduardo-trevisan.pages.dev/pt-BR)
 - **GitHub:** [github.com/Du3101](https://github.com/Du3101)
 - **LinkedIn:** [linkedin.com/in/eduardo-moraes-trevisan-55a649275](https://www.linkedin.com/in/eduardo-moraes-trevisan-55a649275)
 - **E-mail profissional:** [emt.trevisan@gmail.com](mailto:emt.trevisan@gmail.com)
